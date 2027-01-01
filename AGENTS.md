@@ -1,0 +1,55 @@
+# Working on Planetime
+
+Read [DESIGN.md](DESIGN.md) before changing a screen and [docs/API.md](docs/API.md) before changing what the
+server says. The order is: the contract, the server and its tests, then `app/src/core/api.ts` and the apps.
+
+## Layout
+
+```
+app/                    Expo: iPhone, iPad, Android and the web
+  src/core/             Plain TypeScript: units, geometry, gliding between updates, wire types. Tested
+  src/data/             Server, sign-in, settings, telemetry
+  src/map/              MapLibre: layers, camera, traffic
+  src/{sky,flight,search,options,welcome}/   One folder per screen, one file per platform
+  modules/              Native views that Expo UI lacks
+server/                 ASP.NET Core on .NET 11: the API, the map's files, the web app
+tools/map/              Makes the map styles, the aircraft sprites and the icon
+deploy/                 Docker Compose and the Helm chart. deploy/local is yours and ignored
+```
+
+## Rules
+
+- **The repository is public.** Only `example.com` addresses go into it. Real ones are environment variables or
+  live in ignored files. `tools/check-private.sh` looks for the terms in your `.private-terms`, and it is the
+  pre-commit hook: `git config core.hooksPath tools/git-hooks`.
+- **Nothing in an app is secret**, and that includes `EXPO_PUBLIC_*` and everything the web app serves. Keys,
+  budgets and the telemetry collector's address stay on the server.
+- **adsb.lol allows 500 requests a day for everyone behind one address.** Work against the simulated sky
+  (`PLANETIME_REPLAY=1`). Never add a request that isn't caused by somebody looking.
+- **AeroAPI costs money.** Every request goes through the ledger, which counts before it asks.
+- **Telemetry never holds a position, a map tile, a call sign, an aircraft's address, search text or a
+  person.** The tests for this are a gate.
+- **Native controls, not copies of them.** A screen is `Name.ios.tsx` in SwiftUI, `Name.android.tsx` in Compose
+  and `Name.web.tsx`, and they share their props and nothing that is drawn.
+- Say `license`, `color`, `gray`. Sentence case, no emoji, no exclamation marks.
+
+## Checks
+
+```sh
+cd app && bun run format:check && bun run lint && bun run typecheck && bun run test && bun run web:export
+cd server && dotnet test --solution Planetime.slnx
+helm lint deploy/helm/planetime --set image.repository=x,auth.mode=none
+sh tools/check-private.sh
+```
+
+Then look at it on both phones, in light and dark, with the map in both styles, at the largest text size, and with
+a flight that has no route.
+
+## Things that have bitten
+
+- A sheet has to say that it is gone **every** time it is closed, also when it never came up: `useSheets` waits
+  for it before it shows the next one.
+- `app/ios` and `app/android` are generated. Change `app.config.ts` or a module, then `bun run prebuild`.
+- CocoaPods needs a UTF-8 locale: `export LANG=en_US.UTF-8`.
+- `metro.config.js` proxies `/api` and `/map` for the web in development, because the web app has no setting for
+  another server: it belongs to the one that serves it.

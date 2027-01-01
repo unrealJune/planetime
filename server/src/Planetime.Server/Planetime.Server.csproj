@@ -1,0 +1,30 @@
+<Project Sdk="Microsoft.NET.Sdk.Web">
+  <PropertyGroup>
+    <RootNamespace>Planetime.Server</RootNamespace>
+    <AssemblyName>Planetime.Server</AssemblyName>
+    <Version>0.1.0</Version>
+    <!-- wwwroot holds the exported web app as it is. Without this, .NET would rename and compress what Expo already has. -->
+    <StaticWebAssetsEnabled>false</StaticWebAssetsEnabled>
+  </PropertyGroup>
+  <ItemGroup>
+    <InternalsVisibleTo Include="Planetime.Server.Tests" />
+  </ItemGroup>
+  <ItemGroup>
+    <PackageReference Include="Microsoft.AspNetCore.Authentication.JwtBearer" Version="11.0.1" />
+    <!-- JwtBearer brings an older one with a known vulnerability (GHSA-jhxf-6qff-p2jg). -->
+    <PackageReference Include="Microsoft.Bcl.Cryptography" Version="11.0.1" />
+    <PackageReference Include="OpenTelemetry.Exporter.OpenTelemetryProtocol" Version="1.22.0" />
+    <PackageReference Include="OpenTelemetry.Extensions.Hosting" Version="1.22.0" />
+    <PackageReference Include="OpenTelemetry.Instrumentation.AspNetCore" Version="1.22.0" />
+    <PackageReference Include="OpenTelemetry.Instrumentation.Http" Version="1.22.0" />
+    <PackageReference Include="OpenTelemetry.Instrumentation.Runtime" Version="1.22.0" />
+  </ItemGroup>
+  <ItemGroup>
+    <!-- Style JSON is content by default in a web project; the glyphs and sprites are not. -->
+    <Content Remove="Assets/**" />
+    <Content Include="Assets/**" CopyToOutputDirectory="PreserveNewest" CopyToPublishDirectory="PreserveNewest" />
+    <Content Remove="Feeds/Replay/**" />
+    <EmbeddedResource Include="Reference/Data/*" LogicalName="%(Filename)%(Extension)" />
+    <EmbeddedResource Include="Feeds/Replay/sky.json.gz" LogicalName="sky.json.gz" />
+  </ItemGroup>
+</Project>

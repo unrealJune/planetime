@@ -1,0 +1,161 @@
+{{- if not .Values.image.repository }}
+{{- fail "set image.repository, e.g. ghcr.io/<owner>/planetime" }}
+{{- end }}
+{{- if not (has (lower .Values.auth.mode) (list "oidc" "none")) }}
+{{- fail "set auth.mode to oidc, or to none to let in everyone who can reach the server" }}
+{{- end }}
+{{- if and (eq (lower .Values.auth.mode) "oidc") (or (not .Values.auth.authority) (not .Values.auth.clientId)) }}
+{{- fail "auth.mode is oidc, so set auth.authority and auth.clientId" }}
+{{- end }}
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: {{ include "planetime.fullname" . }}
+  labels:
+    {{- include "planetime.labels" . | nindent 4 }}
+spec:
+  # One process counts what is left of each source's day, so there is never a second one beside it.
+  replicas: 1
+  strategy:
+    type: Recreate
+  selector:
+    matchLabels:
+      {{- include "planetime.selectorLabels" . | nindent 6 }}
+  template:
+    metadata:
+      labels:
+        {{- include "planetime.selectorLabels" . | nindent 8 }}
+        {{- with .Values.podLabels }}
+        {{- toYaml . | nindent 8 }}
+        {{- end }}
+      {{- with .Values.podAnnotations }}
+      annotations:
+        {{- toYaml . | nindent 8 }}
+      {{- end }}
+    spec:
+      automountServiceAccountToken: false
+      {{- with .Values.imagePullSecrets }}
+      imagePullSecrets:
+        {{- toYaml . | nindent 8 }}
+      {{- end }}
+      securityContext:
+        {{- toYaml .Values.podSecurityContext | nindent 8 }}
+      containers:
+        - name: planetime
+          image: "{{ .Values.image.repository }}:{{ .Values.image.tag | default .Chart.AppVersion }}"
+          imagePullPolicy: {{ .Values.image.pullPolicy }}
+          securityContext:
+            {{- toYaml .Values.securityContext | nindent 12 }}
+          ports:
+            - name: http
+              containerPort: 8000
+          env:
+            - name: DATA_DIR
+              value: /data
+            {{- with .Values.publicUrl }}
+            - name: Server__PublicUrl
+              value: {{ . | quote }}
+            {{- end }}
+            - name: Auth__Mode
+              value: {{ .Values.auth.mode | quote }}
+            {{- if eq (lower .Values.auth.mode) "oidc" }}
+            - name: Auth__Authority
+              value: {{ .Values.auth.authority | quote }}
+            - name: Auth__ClientId
+              value: {{ .Values.auth.clientId | quote }}
+            {{- with .Values.auth.audience }}
+            - name: Auth__Audience
+              value: {{ . | quote }}
+            {{- end }}
+            {{- with .Values.auth.requiredGroup }}
+            - name: Auth__RequiredGroup
+              value: {{ . | quote }}
+            {{- end }}
+            - name: Auth__GroupsClaim
+              value: {{ .Values.auth.groupsClaim | quote }}
+            {{- end }}
+            {{- with .Values.map.tilesUrl }}
+            - name: Map__TilesUrl
+              value: {{ . | quote }}
+            {{- end }}
+            {{- with .Values.map.maxZoom }}
+            - name: Map__MaxZoom
+              value: {{ . | quote }}
+            {{- end }}
+            {{- with .Values.map.attribution }}
+            - name: Map__Attribution
+              value: {{ . | quote }}
+            {{- end }}
+            {{- with .Values.telemetry.endpoint }}
+            - name: OTEL_EXPORTER_OTLP_ENDPOINT
+              value: {{ . | quote }}
+            - name: OTEL_EXPORTER_OTLP_PROTOCOL
+              value: http/protobuf
+            - name: OTEL_RESOURCE_ATTRIBUTES
+              value: deployment.environment={{ $.Values.telemetry.environment }}
+            {{- end }}
+            {{- with .Values.existingSecret }}
+            - name: Feeds__Sources__0__ApiKey
+              valueFrom:
+                secretKeyRef:
+                  name: {{ . }}
+                  key: adsb-lol-api-key
+                  optional: true
+            - name: AeroApi__ApiKey
+              valueFrom:
+                secretKeyRef:
+                  name: {{ . }}
+                  key: aeroapi-api-key
+                  optional: true
+            - name: AeroApi__MonthlyBudgetUsd
+              value: {{ $.Values.aeroApi.monthlyBudget | quote }}
+            - name: OTEL_EXPORTER_OTLP_HEADERS
+              valueFrom:
+                secretKeyRef:
+                  name: {{ . }}
+                  key: otlp-headers
+                  optional: true
+            {{- end }}
+            {{- with .Values.extraEnv }}
+            {{- toYaml . | nindent 12 }}
+            {{- end }}
+          {{- with .Values.extraEnvFrom }}
+          envFrom:
+            {{- toYaml . | nindent 12 }}
+          {{- end }}
+          volumeMounts:
+            - name: data
+              mountPath: /data
+          readinessProbe:
+            httpGet:
+              path: /readyz
+              port: http
+            periodSeconds: 10
+          livenessProbe:
+            httpGet:
+              path: /healthz
+              port: http
+            initialDelaySeconds: 15
+            periodSeconds: 30
+          resources:
+            {{- toYaml .Values.resources | nindent 12 }}
+      volumes:
+        - name: data
+          {{- if .Values.persistence.enabled }}
+          persistentVolumeClaim:
+            claimName: {{ .Values.persistence.existingClaim | default (include "planetime.fullname" .) }}
+          {{- else }}
+          emptyDir: {}
+          {{- end }}
+      {{- with .Values.nodeSelector }}
+      nodeSelector:
+        {{- toYaml . | nindent 8 }}
+      {{- end }}
+      {{- with .Values.tolerations }}
+      tolerations:
+        {{- toYaml . | nindent 8 }}
+      {{- end }}
+      {{- with .Values.affinity }}
+      affinity:
+        {{- toYaml . | nindent 8 }}
+      {{- end }}

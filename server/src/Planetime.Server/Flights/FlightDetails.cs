@@ -1,0 +1,141 @@
+using System.Collections.Concurrent;
+using Planetime.Server.Aero;
+using Planetime.Server.Feeds;
+using Planetime.Server.Geo;
+using Planetime.Server.Logos;
+using Planetime.Server.Reference;
+
+namespace Planetime.Server.Flights;
+
+// The answer of GET /api/v1/aircraft/{hex}. See docs/API.md.
+public sealed record AircraftDetail(
+    long Now, long RefreshAfterMs, FeedStatus Feed, Aircraft Aircraft, Flight? Flight, Airframe Airframe,
+    IReadOnlyList<TrailPoint> Trail, Progress? Progress, FlightPlan? Plan);
+
+public sealed record Flight(string Number, string Callsign, Airline Airline, Airport? Origin, Airport? Destination, string? RouteConfidence);
+
+public sealed record Airline(string Icao, string? Iata, string Name, string? LogoUrl);
+
+public sealed record Airframe(string? TypeCode, string? Manufacturer, string? Model, string? Name, string? Kind, string? Registration, string? Country);
+
+public sealed record Progress(double Fraction, int FlownNm, int RemainingNm, long? EtaMs);
+
+/// <summary>Puts everything known about one aircraft together for its sheet.</summary>
+public sealed class FlightDetails(
+    AircraftStore store, LiveFeed feed, Routes routes, FlightPlans plans, Airlines airlines, Airports airports, AircraftTypes types,
+    Countries countries, AirlineLogos logos, TimeProvider clock)
+{
+    private static readonly TimeSpan Visible = TimeSpan.FromMinutes(10);
+    // What is not here by then arrives with the next refresh; the sheet should not wait for it.
+    private static readonly TimeSpan Patience = TimeSpan.FromSeconds(2.5);
+
+    private readonly ConcurrentDictionary<(string Hex, string Callsign), SettledLeg> _settled = new();
+
+    private long Now => clock.GetUtcNow().ToUnixTimeMilliseconds();
+
+    /// <summary>The newest state of an aircraft seen in the last ten minutes.</summary>
+    public Sighting? Find(string hex) => store.Find(hex.ToLowerInvariant()) is { } seen && Now - seen.ReportedAt <= Visible.TotalMilliseconds ? seen : null;
+
+    public async Task<AircraftDetail?> DescribeAsync(string hex, CancellationToken cancel)
+    {
+        if (Find(hex) is not { } before) return null;
+        // The same request the map makes for this patch of sky, so an open sheet normally costs nothing extra.
+        var view = await feed.LookAsync(Bbox.Around(before.Aircraft.Lat, before.Aircraft.Lon), cancel);
+        var seen = Find(hex) ?? before;
+        var aircraft = seen.Aircraft;
+
+        var named = FlightNumbers.Read(aircraft.Callsign, airlines);
+        Flight? flight = null;
+        FiledFlight? filed = null;
+        if (named is var (airline, number))
+        {
+            var route = SoonAsync(routes.FindAsync(airline.Icao + aircraft.Callsign![3..], cancel), cancel);
+            filed = await SoonAsync(plans.FindAsync(aircraft.Callsign!, aircraft, cancel), cancel);
+            var (leg, confidence) = Settle(aircraft, await route, filed);
+            flight = new Flight(number, aircraft.Callsign!, new Airline(airline.Icao, airline.Iata, airline.Name, logos.UrlFor(airline)), leg?.Origin, leg?.Destination, confidence);
+        }
+
+        return new AircraftDetail(Now, view.RefreshAfterMs, view.Feed, aircraft, flight, Describe(aircraft), Trail(seen, filed), Measure(aircraft, flight), filed?.Plan);
+    }
+
+    public Airframe Describe(Aircraft aircraft)
+    {
+        var type = types.Find(aircraft.TypeCode);
+        return new Airframe(aircraft.TypeCode, type?.Manufacturer, type?.Model, type?.Name, type?.Kind, aircraft.Registration, countries.Of(aircraft.Hex));
+    }
+
+    /// <summary>A filed plan wins. Otherwise the leg that fits, which then stays: a go-around must not turn an arrival into a departure.</summary>
+    private (Leg? Leg, string? Confidence) Settle(Aircraft aircraft, IReadOnlyList<Airport>? route, FiledFlight? filed)
+    {
+        if (airports.Find(filed?.Origin) is { } from && airports.Find(filed?.Destination) is { } to) return (new Leg(from, to), "filed");
+        if (route is null) return (null, null);
+
+        foreach (var (old, settled) in _settled)
+        {
+            if (Now - settled.At > TimeSpan.FromMinutes(30).TotalMilliseconds) _settled.TryRemove(old, out _);
+        }
+
+        var key = (aircraft.Hex, aircraft.Callsign!);
+        if (_settled.TryGetValue(key, out var known))
+        {
+            // Having landed, the same callsign may set out again on the next leg.
+            var landed = aircraft.OnGround && Sphere.Distance(aircraft.Lat, aircraft.Lon, known.Leg.Destination.Lat, known.Leg.Destination.Lon) < 5;
+            if (!(known.Landed && !aircraft.OnGround) && Legs.Misfit(known.Leg, aircraft) < Legs.Absurd)
+            {
+                _settled[key] = known with { At = Now, Landed = known.Landed || landed };
+                return (known.Leg, "likely");
+            }
+            _settled.TryRemove(key, out _);
+        }
+
+        if (Legs.Choose(route, aircraft) is not var (leg, likely)) return (null, null);
+        if (likely) _settled[key] = new SettledLeg(leg, Now, false);
+        return (leg, likely ? "likely" : "unconfirmed");
+    }
+
+    /// <summary>FlightAware's track from takeoff, then what was seen here after it ends.</summary>
+    private static IReadOnlyList<TrailPoint> Trail(Sighting seen, FiledFlight? filed)
+    {
+        if (filed is not { Track: [.., var last] }) return seen.Trail;
+        return [.. filed.Track, .. seen.Trail.Where(point => point.At > last.At)];
+    }
+
+    private Progress? Measure(Aircraft aircraft, Flight? flight)
+    {
+        if (flight is not { Origin: { } origin, Destination: { } destination }) return null;
+        var flown = Sphere.Distance(origin.Lat, origin.Lon, aircraft.Lat, aircraft.Lon);
+        var remaining = Sphere.Distance(aircraft.Lat, aircraft.Lon, destination.Lat, destination.Lon);
+        long? eta = aircraft is { OnGround: false, Speed: > 60 and var speed } ? Now + (long)(Hours(remaining, Pace(aircraft, remaining, speed)) * 3_600_000) : null;
+        return new Progress(Math.Round(flown / Math.Max(1, flown + remaining), 3), (int)Math.Round(flown), (int)Math.Round(remaining), eta);
+    }
+
+    /// <summary>How fast the rest will go. Still low and far from landing, it has yet to speed up: its climb says nothing about the way.</summary>
+    internal static int Pace(Aircraft aircraft, double remaining, int speed)
+    {
+        var (cruise, level) = aircraft.Shape switch
+        {
+            "heavy" => (480, 25_000),
+            "jet" => (450, 25_000),
+            "regional" => (430, 25_000),
+            "turboprop" => (270, 14_000),
+            _ => (0, 0),
+        };
+        return remaining > 150 && aircraft.Altitude < level ? Math.Max(speed, cruise) : speed;
+    }
+
+    /// <summary>At today's speed, except for the last 40 nm, which nobody flies at cruising speed.</summary>
+    private static double Hours(double remaining, int speed)
+    {
+        const double approach = 40, approachSpeed = 210;
+        if (speed <= approachSpeed) return remaining / speed;
+        return Math.Max(0, remaining - approach) / speed + Math.Min(remaining, approach) / approachSpeed;
+    }
+
+    private static async Task<T?> SoonAsync<T>(Task<T?> task, CancellationToken cancel) where T : class
+    {
+        try { return await task.WaitAsync(Patience, cancel); }
+        catch (TimeoutException) { return null; }
+    }
+
+    private sealed record SettledLeg(Leg Leg, long At, bool Landed);
+}

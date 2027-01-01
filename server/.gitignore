@@ -1,0 +1,9 @@
+bin/
+obj/
+/data/
+.data/
+node_modules/
+.env
+# The web app is built from ../app and put here; see README.md.
+src/Planetime.Server/wwwroot/
+TestResults/

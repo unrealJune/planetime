@@ -1,0 +1,250 @@
+import { type Board, routeBoard, ROWS, textBoard } from './flipdot';
+import type { Aircraft } from './api';
+import { emergencyOf, timeOf } from './describe';
+import { boundsOf, distanceNm, greatCircle, grow, project, turn } from './geo';
+import { COAST_MS, frameInterval, Glide } from './glide';
+import { logsBody, scrub, traceparent, tracesBody } from './otlp';
+import { altitude, duration, speed, track, verticalRate } from './units';
+
+const MCO: [number, number] = [-81.309, 28.4294];
+const CVG: [number, number] = [-84.6678, 39.0488];
+const T = 1_798_828_818_000;
+
+const dal2824: Aircraft = {
+  hex: 'a44cfd',
+  callsign: 'DAL2824',
+  registration: 'N3764D',
+  typeCode: 'B738',
+  shape: 'jet',
+  lat: 39.2234,
+  lon: -84.6012,
+  track: 231,
+  altitude: 2725,
+  onGround: false,
+  speed: 169,
+  verticalRate: -704,
+  positionAt: T,
+  emergency: null,
+  military: false,
+};
+
+describe('geo', () => {
+  test('MCO to CVG is about 658 nm', () => {
+    expect(distanceNm(MCO, CVG)).toBeGreaterThan(655);
+    expect(distanceNm(MCO, CVG)).toBeLessThan(662);
+  });
+  test('projecting lands where the distance says', () => {
+    const to = project(CVG, 231, 10);
+    expect(distanceNm(CVG, to)).toBeCloseTo(10, 6);
+    expect(to[0]).toBeLessThan(CVG[0]);
+    expect(to[1]).toBeLessThan(CVG[1]);
+  });
+  test('a Pacific route keeps going past 180 instead of wrapping', () => {
+    const line = greatCircle([139.78, 35.55], [-122.38, 37.62]);
+    for (let i = 1; i < line.length; i++)
+      expect(Math.abs(line[i]![0] - line[i - 1]![0])).toBeLessThan(20);
+    expect(line.at(-1)![0]).toBeCloseTo(360 - 122.38, 4);
+  });
+  test('turns go the short way', () => {
+    expect(turn(350, 10)).toBe(20);
+    expect(turn(10, 350)).toBe(-20);
+  });
+  test('growing a box over the antimeridian flips west and east', () => {
+    const [w, , e] = grow([170, 0, 179, 10], 0.5);
+    expect(w).toBeCloseTo(165.5);
+    expect(e).toBeCloseTo(-176.5);
+    expect(boundsOf([MCO, CVG])).toEqual([CVG[0], MCO[1], MCO[0], CVG[1]]);
+  });
+});
+
+describe('glide', () => {
+  test('flies on between fixes at its ground speed', () => {
+    const g = new Glide();
+    g.update([dal2824], T);
+    const later = g.get('a44cfd', T + 10_000)!;
+    expect(distanceNm([dal2824.lon, dal2824.lat], later.position)).toBeCloseTo(
+      (169 * 10) / 3600,
+      4
+    );
+  });
+  test('a new fix never makes it jump, and it ends up where it really is', () => {
+    const g = new Glide();
+    g.update([dal2824], T);
+    const at = T + 8000;
+    const before = g.get('a44cfd', at)!;
+    const fix = { ...dal2824, lat: 39.216, lon: -84.611, track: 226, speed: 167, positionAt: at };
+    g.update([fix], at);
+    const after = g.get('a44cfd', at)!;
+    expect(distanceNm(before.position, after.position)).toBeLessThan(1e-6);
+    expect(after.track).toBeCloseTo(before.track, 6);
+    const truth = new Glide();
+    truth.update([fix], at);
+    expect(
+      distanceNm(g.get('a44cfd', at + 2000)!.position, truth.get('a44cfd', at + 2000)!.position)
+    ).toBeLessThan(1e-6);
+  });
+  test('ignores a fix older than the one it has', () => {
+    const g = new Glide();
+    g.update([dal2824], T);
+    g.update([{ ...dal2824, lat: 40, positionAt: T - 5000 }], T + 1000);
+    expect(g.get('a44cfd', T + 1000)!.aircraft.lat).toBe(39.2234);
+  });
+  test('stops guessing after a while, and fades', () => {
+    const g = new Glide();
+    g.update([dal2824], T);
+    const a = g.get('a44cfd', T + COAST_MS)!;
+    const b = g.get('a44cfd', T + COAST_MS + 60_000)!;
+    expect(b.position).toEqual(a.position);
+    expect(b.freshness).toBeLessThan(a.freshness);
+  });
+  test('keeps aircraft outside the area asked for, until they are old', () => {
+    const g = new Glide();
+    g.update([dal2824, { ...dal2824, hex: 'b' }], T);
+    g.update([{ ...dal2824, positionAt: T + 8000 }], T + 8000);
+    expect(g.size).toBe(2);
+    g.update([{ ...dal2824, positionAt: T + 120_000 }], T + 120_000);
+    expect(g.size).toBe(1);
+  });
+  test('redraws rarely zoomed out and often zoomed in', () => {
+    expect(frameInterval(4, 39)).toBe(1000);
+    expect(frameInterval(10, 39)).toBeLessThan(160);
+    expect(frameInterval(15, 39)).toBe(33);
+  });
+});
+
+describe('words and figures', () => {
+  test('matches the radar screen', () => {
+    expect(altitude(2725, false, 'aviation')).toBe('2,725 ft');
+    expect(altitude(2725, false, 'metric')).toBe('830 m');
+    expect(altitude(0, true, 'aviation')).toBe('Ground');
+    expect(speed(169, 'aviation')).toBe('169 kt');
+    expect(track(231)).toBe('231°');
+    expect(track(6.2)).toBe('006°');
+    expect(track(359.7)).toBe('000°');
+    expect(verticalRate(-704, 'aviation')).toBe('−700 ft/min');
+    expect(duration(72 * 60_000)).toBe('1 hr 12 min');
+  });
+  test('late, early and on time', () => {
+    const stop = {
+      scheduled: T,
+      estimated: T + 18 * 60_000,
+      actual: null,
+      terminal: null,
+      gate: null,
+    };
+    expect(timeOf(stop)).toMatchObject({ note: '18 min late', late: true });
+    expect(timeOf({ ...stop, actual: T - 6 * 60_000 })).toMatchObject({
+      note: '6 min early',
+      late: false,
+    });
+    expect(timeOf({ ...stop, estimated: T + 60_000 })).toMatchObject({ note: 'On time' });
+    expect(timeOf({ ...stop, scheduled: null, estimated: null })).toBeNull();
+  });
+  test('"none" is not an emergency', () => {
+    expect(emergencyOf({ ...dal2824, emergency: 'none' })).toBeNull();
+    expect(emergencyOf({ ...dal2824, emergency: 'general' })).toBe('Emergency declared');
+  });
+});
+
+describe('telemetry', () => {
+  const span = {
+    kind: 'span' as const,
+    traceId: 'a'.repeat(32),
+    spanId: 'b'.repeat(16),
+    name: 'api.sky',
+    request: true,
+    start: T,
+    end: T + 120.4,
+    attributes: { 'http.route': '/api/v1/aircraft', count: 3, ratio: 0.5, late: false, none: null },
+  };
+
+  test('a span is OTLP: whole nanoseconds as text, and nothing for what is missing', () => {
+    const body = JSON.parse(tracesBody({ 'service.name': 'planetime-app' }, [span]));
+    const sent = body.resourceSpans[0].scopeSpans[0].spans[0];
+    expect(sent).toMatchObject({
+      kind: 3,
+      startTimeUnixNano: `${T}000000`,
+      endTimeUnixNano: `${T + 120}000000`,
+      status: {},
+    });
+    expect(sent).not.toHaveProperty('parentSpanId');
+    expect(sent.attributes).toEqual([
+      { key: 'http.route', value: { stringValue: '/api/v1/aircraft' } },
+      { key: 'count', value: { intValue: '3' } },
+      { key: 'ratio', value: { doubleValue: 0.5 } },
+      { key: 'late', value: { boolValue: false } },
+    ]);
+    expect(traceparent(span)).toBe(`00-${'a'.repeat(32)}-${'b'.repeat(16)}-01`);
+  });
+
+  test('a failed span and a log say how bad it was', () => {
+    const traces = JSON.parse(tracesBody({}, [{ ...span, error: 'Timed out' }]));
+    expect(traces.resourceSpans[0].scopeSpans[0].spans[0].status).toEqual({
+      code: 2,
+      message: 'Timed out',
+    });
+    const logs = JSON.parse(
+      logsBody({}, [{ kind: 'log', at: T, severity: 'error', body: 'error', attributes: {} }])
+    );
+    expect(logs.resourceLogs[0].scopeLogs[0].logRecords[0]).toMatchObject({
+      severityNumber: 17,
+      severityText: 'ERROR',
+      body: { stringValue: 'error' },
+    });
+  });
+
+  test.each([
+    'GET https://flights.example.com/api/v1/aircraft?bbox=-84.6678,39.0488,-81.3,28.4 failed',
+    'Requesting: http://localhost:5241/map/tiles/8/68/97 failed (NSErrorFailingURLKey=http://localhost:5241/8/68/97)',
+    'No answer from /api/v1/search?q=DAL2824',
+    'center [-84.6678, 39.0488] is out of range',
+    'Authorization: Bearer abc.DEF-123 was refused',
+    'token eyJhbGciOiJSUzI1NiJ9.eyJzdWIiOiJzb21lb25lIn0.c2ln is old',
+  ])('nothing private survives in "%s"', (text) => {
+    const said = scrub(text);
+    for (const secret of ['84.66', '39.04', 'DAL2824', '/68/97', 'abc.DEF', 'eyJ', 'example.com'])
+      expect(said).not.toContain(secret);
+    expect(said.length).toBeGreaterThan(10);
+  });
+});
+
+describe('flip-dot board', () => {
+  const art = ({ cols, dots }: Board) =>
+    Array.from({ length: ROWS }, (_, row) =>
+      Array.from({ length: cols }, (_, col) => {
+        const dot = dots.find((d) => d.col === col && d.row === row);
+        return dot ? (dot.dim ? '-' : '#') : '.';
+      }).join('')
+    );
+
+  it('keeps every dot on the board, wherever the aircraft is', () => {
+    for (const fraction of [-1, 0, 0.5, 1, 2])
+      for (const [from, to] of [
+        ['MCO', 'CVG'],
+        ['KMCO', 'KCVG'],
+        ['---', 'CVG'],
+      ] as const)
+        for (const { col, row } of routeBoard(from, to, fraction).dots) {
+          expect(col).toBeGreaterThanOrEqual(0);
+          expect(col).toBeLessThan(63);
+          expect(row).toBeLessThan(ROWS);
+        }
+  });
+
+  it('draws the way flown solid and the rest dotted', () => {
+    const middle = art(routeBoard('MCO', 'CVG', 0.5))[3]!;
+    expect(middle.slice(19, 44)).toBe('########.#######..-.-.-.-');
+  });
+
+  it('writes letters', () => {
+    expect(art(textBoard('T1'))).toEqual([
+      '#####...#..',
+      '..#....##..',
+      '..#.....#..',
+      '..#.....#..',
+      '..#.....#..',
+      '..#.....#..',
+      '..#....###.',
+    ]);
+  });
+});

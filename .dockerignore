@@ -1,0 +1,26 @@
+# Nothing that is yours goes into an image.
+**/.env
+**/.env.*
+.private-terms
+deploy
+
+**/node_modules
+**/bin
+**/obj
+**/.data
+/data
+server/data
+**/.expo
+**/.DS_Store
+.git
+.github
+docs
+tools
+app/ios
+app/android
+app/dist
+app/public/maplibre-gl-worker.mjs
+server/tests
+server/tools
+server/**/TestResults
+server/src/Planetime.Server/wwwroot

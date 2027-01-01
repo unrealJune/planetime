@@ -1,0 +1,119 @@
+name: CI
+
+# Pull requests. A push to main is checked by release.yml, which calls this.
+on:
+  pull_request:
+  workflow_call:
+
+permissions:
+  contents: read
+
+jobs:
+  server:
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: server
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: jdx/mise-action@186c1e6956aee58542de6e7351b962c1cfdb5f59 # v5.9.0
+        with:
+          working_directory: server
+          install_args: dotnet
+      - run: dotnet test --solution Planetime.slnx
+
+  app:
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: app
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: jdx/mise-action@186c1e6956aee58542de6e7351b962c1cfdb5f59 # v5.9.0
+        with:
+          working_directory: app
+          install_args: bun node
+      - run: bun install --frozen-lockfile
+      # Expo pins what its SDK was built against. An update outside that compiles and then fails on a phone.
+      - run: bunx expo install --check
+      - run: bun run format:check
+      - run: bun run lint --max-warnings 0
+      - run: bun run typecheck
+      - run: bun run test
+      - run: bun run web:export
+
+  # An update can pass every check above and still not build natively. What comes out runs on a phone: a release
+  # build, signed with Expo's public debug key, so it is for trying and not for a store.
+  android:
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: app
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: jdx/mise-action@186c1e6956aee58542de6e7351b962c1cfdb5f59 # v5.9.0
+        with:
+          working_directory: app
+      - uses: gradle/actions/setup-gradle@e8fca55a592a1b6a1217db26eec54c8faaf5aceb # v6.5.0
+      - run: bun install --frozen-lockfile
+      - run: bunx expo prebuild --platform android --no-install
+        env:
+          # The package name. A repository variable, so that a fork builds its own app.
+          APP_ID: ${{ vars.APP_ID }}
+      - run: ./gradlew :app:assembleRelease -PreactNativeArchitectures=arm64-v8a
+        working-directory: app/android
+        env:
+          APP_ID: ${{ vars.APP_ID }}
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: planetime-android
+          path: app/android/app/build/outputs/apk/release/app-release.apk
+          retention-days: 30
+
+  chart:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - run: |
+          values=(--set "image.repository=ghcr.io/example/planetime,auth.mode=oidc,auth.clientId=planetime"
+                  --set "auth.authority=https://auth.example.com/application/o/planetime/"
+                  --set "existingSecret=planetime-keys,telemetry.endpoint=https://otel.example.com")
+          helm lint deploy/helm/planetime "${values[@]}"
+          helm template planetime deploy/helm/planetime "${values[@]}" >/dev/null
+
+  secrets:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          fetch-depth: 0
+      - uses: jdx/mise-action@186c1e6956aee58542de6e7351b962c1cfdb5f59 # v5.9.0
+        with:
+          install: false
+      - run: mise x gitleaks@8.30.1 -- gitleaks git --redact --no-banner
+
+  docker:
+    # Release builds the real image; this only proves the Dockerfile still builds.
+    if: github.event_name == 'pull_request'
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: docker/setup-buildx-action@f87e5991a6d7451dcb8d9637bfbc97413f497069 # v4.4.1
+      - uses: docker/build-push-action@c3c9e263c25d99ce0380d002d59b67737d91b0dc # v7.4.0
+        with:
+          context: .
+          push: false
+          cache-from: type=gha
+          cache-to: type=gha,mode=max
+
+  # The one check that dependabot-merge.yml, and a branch rule, have to look at.
+  test:
+    if: always()
+    needs: [server, app, android, chart, secrets, docker]
+    runs-on: ubuntu-latest
+    steps:
+      - env:
+          RESULTS: ${{ join(needs.*.result, ' ') }}
+        run: |
+          echo "$RESULTS"
+          case " $RESULTS " in *" failure "* | *" cancelled "*) exit 1 ;; esac

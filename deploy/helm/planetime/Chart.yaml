@@ -1,0 +1,8 @@
+apiVersion: v2
+name: planetime
+description: Live aircraft on your own map. Serves the API behind the Planetime apps, and the web app.
+type: application
+# CI sets version and appVersion to the release version; the image tag defaults to appVersion.
+version: 0.0.0
+appVersion: "0.0.0"
+keywords: [ads-b, aircraft, flight-tracking, oidc, maplibre]

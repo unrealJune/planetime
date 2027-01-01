@@ -1,0 +1,210 @@
+{
+ "plane-jet": {
+  "x": 0,
+  "y": 0,
+  "width": 76,
+  "height": 76,
+  "pixelRatio": 2,
+  "sdf": true
+ },
+ "plane-heavy": {
+  "x": 77,
+  "y": 0,
+  "width": 76,
+  "height": 76,
+  "pixelRatio": 2,
+  "sdf": true
+ },
+ "plane-regional": {
+  "x": 154,
+  "y": 0,
+  "width": 76,
+  "height": 76,
+  "pixelRatio": 2,
+  "sdf": true
+ },
+ "plane-turboprop": {
+  "x": 231,
+  "y": 0,
+  "width": 76,
+  "height": 76,
+  "pixelRatio": 2,
+  "sdf": true
+ },
+ "plane-light": {
+  "x": 308,
+  "y": 0,
+  "width": 76,
+  "height": 76,
+  "pixelRatio": 2,
+  "sdf": true
+ },
+ "plane-helicopter": {
+  "x": 385,
+  "y": 0,
+  "width": 76,
+  "height": 76,
+  "pixelRatio": 2,
+  "sdf": true
+ },
+ "plane-glider": {
+  "x": 0,
+  "y": 77,
+  "width": 76,
+  "height": 76,
+  "pixelRatio": 2,
+  "sdf": true
+ },
+ "plane-balloon": {
+  "x": 77,
+  "y": 77,
+  "width": 76,
+  "height": 76,
+  "pixelRatio": 2,
+  "sdf": true
+ },
+ "plane-drone": {
+  "x": 154,
+  "y": 77,
+  "width": 76,
+  "height": 76,
+  "pixelRatio": 2,
+  "sdf": true
+ },
+ "plane-vehicle": {
+  "x": 231,
+  "y": 77,
+  "width": 76,
+  "height": 76,
+  "pixelRatio": 2,
+  "sdf": true
+ },
+ "plane-unknown": {
+  "x": 308,
+  "y": 77,
+  "width": 76,
+  "height": 76,
+  "pixelRatio": 2,
+  "sdf": true
+ },
+ "pill-dark": {
+  "x": 385,
+  "y": 77,
+  "width": 52,
+  "height": 48,
+  "pixelRatio": 2,
+  "stretchX": [
+   [
+    18,
+    34
+   ]
+  ],
+  "stretchY": [
+   [
+    18,
+    30
+   ]
+  ],
+  "content": [
+   14,
+   7,
+   38,
+   41
+  ]
+ },
+ "pill-light": {
+  "x": 438,
+  "y": 77,
+  "width": 52,
+  "height": 48,
+  "pixelRatio": 2,
+  "stretchX": [
+   [
+    18,
+    34
+   ]
+  ],
+  "stretchY": [
+   [
+    18,
+    30
+   ]
+  ],
+  "content": [
+   14,
+   7,
+   38,
+   41
+  ]
+ },
+ "airport-dark": {
+  "x": 0,
+  "y": 154,
+  "width": 24,
+  "height": 24,
+  "pixelRatio": 2
+ },
+ "airport-light": {
+  "x": 25,
+  "y": 154,
+  "width": 24,
+  "height": 24,
+  "pixelRatio": 2
+ },
+ "interstate-1": {
+  "x": 50,
+  "y": 154,
+  "width": 36,
+  "height": 36,
+  "pixelRatio": 2
+ },
+ "highway-1": {
+  "x": 87,
+  "y": 154,
+  "width": 36,
+  "height": 36,
+  "pixelRatio": 2
+ },
+ "interstate-2": {
+  "x": 124,
+  "y": 154,
+  "width": 44,
+  "height": 36,
+  "pixelRatio": 2
+ },
+ "highway-2": {
+  "x": 169,
+  "y": 154,
+  "width": 44,
+  "height": 36,
+  "pixelRatio": 2
+ },
+ "interstate-3": {
+  "x": 214,
+  "y": 154,
+  "width": 52,
+  "height": 36,
+  "pixelRatio": 2
+ },
+ "highway-3": {
+  "x": 267,
+  "y": 154,
+  "width": 52,
+  "height": 36,
+  "pixelRatio": 2
+ },
+ "interstate-4": {
+  "x": 320,
+  "y": 154,
+  "width": 60,
+  "height": 36,
+  "pixelRatio": 2
+ },
+ "highway-4": {
+  "x": 381,
+  "y": 154,
+  "width": 60,
+  "height": 36,
+  "pixelRatio": 2
+ }
+}

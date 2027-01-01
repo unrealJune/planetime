@@ -1,0 +1,42 @@
+version: 2
+updates:
+  - package-ecosystem: bun
+    directories: [/app, /tools/map]
+    schedule:
+      interval: daily
+    open-pull-requests-limit: 10
+    groups:
+      # These only work in the versions an Expo SDK was made for, and CI checks that they are.
+      expo:
+        patterns: ["expo", "expo-*", "@expo/*", "react", "react-dom", "react-native", "react-native-*", "@react-native/*", "jest-expo"]
+        update-types: [minor, patch]
+      minor-and-patch:
+        update-types: [minor, patch]
+    ignore:
+      # A new SDK is a job for `bunx expo install expo@latest --fix` and a look at both phones.
+      - dependency-name: expo
+        update-types: [version-update:semver-major]
+      - dependency-name: react-native
+        update-types: [version-update:semver-major, version-update:semver-minor]
+  - package-ecosystem: npm
+    directory: /server/tools/glyphs
+    schedule:
+      interval: weekly
+  - package-ecosystem: nuget
+    directory: /server
+    schedule:
+      interval: daily
+    groups:
+      minor-and-patch:
+        update-types: [minor, patch]
+  - package-ecosystem: github-actions
+    directory: /
+    schedule:
+      interval: daily
+    groups:
+      actions:
+        patterns: ["*"]
+  - package-ecosystem: docker
+    directory: /
+    schedule:
+      interval: daily

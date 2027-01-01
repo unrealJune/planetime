@@ -1,0 +1,16 @@
+# Your own values. This repository is public: hosts, keys and identifiers live in these and nowhere else.
+.env
+.env.*
+!.env.example
+.private-terms
+/deploy/local/
+
+node_modules/
+bin/
+obj/
+# What a server writes. Anchored: app/src/data is source.
+/data/
+/server/data/
+.data/
+.DS_Store
+*.log

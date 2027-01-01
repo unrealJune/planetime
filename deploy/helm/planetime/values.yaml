@@ -1,0 +1,96 @@
+image:
+  # Yours: the release workflow publishes ghcr.io/<owner>/planetime.
+  repository: ""
+  # Defaults to the chart's appVersion.
+  tag: ""
+  pullPolicy: IfNotPresent
+imagePullSecrets: []
+
+# The address people use, without a slash at the end. https://<this>/signed-in has to be a redirect URI of
+# the identity provider's client.
+publicUrl: "" # e.g. https://planetime.example.com
+
+auth:
+  # oidc, or none to let in everyone who can reach the server. There is no default on purpose.
+  mode: ""
+  authority: "" # the issuer, e.g. https://auth.example.com/application/o/planetime/
+  clientId: "" # a public client: no secret
+  audience: "" # the client id when empty
+  # Only members get in; several with commas. Empty admits everyone the provider lets through.
+  requiredGroup: ""
+  groupsClaim: groups
+
+map:
+  # Vector tiles in the OpenMapTiles schema, with {z}, {x} and {y}. OpenFreeMap when empty. Another host has
+  # to send Access-Control-Allow-Origin for the web app.
+  tilesUrl: ""
+  # The deepest zoom those tiles go to. The map zooms on past it.
+  maxZoom: ""
+  attribution: ""
+
+telemetry:
+  # An OpenTelemetry collector that takes OTLP over HTTP. Nothing is recorded when empty. Only the server
+  # knows this address: the apps send theirs through it.
+  endpoint: ""
+  environment: production
+
+aeroApi:
+  # In USD a calendar month. Counts only when the secret below holds a key.
+  monthlyBudget: 5
+
+# A Secret with any of these keys, all of them optional:
+#   adsb-lol-api-key   a feeder's key: 7,200 requests a day instead of 500
+#   aeroapi-api-key    turns on flight plans, gates and delays
+#   otlp-headers       name=value,name=value, sent to the collector
+existingSecret: ""
+
+# Cached photos and logos, and what AeroAPI has cost this month. Losing it costs a few downloads and, with
+# AeroAPI on, the count of what was spent: keep it then.
+persistence:
+  enabled: true
+  existingClaim: ""
+  storageClass: ""
+  size: 2Gi
+  accessMode: ReadWriteOnce
+
+# Any other setting from server/README.md, e.g. { name: Photos__Enabled, value: "false" }.
+extraEnv: []
+extraEnvFrom: []
+
+service:
+  type: ClusterIP
+  port: 80
+
+ingress:
+  enabled: false
+  className: ""
+  annotations: {}
+  host: planetime.example.com
+  tls: []
+
+resources:
+  requests:
+    cpu: 50m
+    memory: 192Mi
+  limits:
+    memory: 512Mi
+
+podAnnotations: {}
+podLabels: {}
+nodeSelector: {}
+tolerations: []
+affinity: {}
+
+podSecurityContext:
+  runAsNonRoot: true
+  runAsUser: 1000
+  runAsGroup: 1000
+  fsGroup: 1000
+  fsGroupChangePolicy: OnRootMismatch
+  seccompProfile:
+    type: RuntimeDefault
+securityContext:
+  allowPrivilegeEscalation: false
+  readOnlyRootFilesystem: true
+  capabilities:
+    drop: [ALL]

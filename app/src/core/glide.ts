@@ -1,0 +1,112 @@
+import type { Aircraft } from './api';
+import { type Position, project, turn, wrapLon } from './geo';
+
+/**
+ * Keeps aircraft moving between updates.
+ *
+ * The feed answers every several seconds at best, and an airliner covers a kilometer in that time. So
+ * each aircraft flies on from its last fix along its track, and when a new fix lands, the gap
+ * between where it was drawn and where it really is closes over a second or so, not in one jump.
+ */
+const BLEND_MS = 1400;
+/** Past this age a straight-line guess is no longer worth showing as movement: it holds still. */
+export const COAST_MS = 45_000;
+/** Past this age it starts to fade, so old data looks old. */
+const FADE_FROM_MS = 40_000;
+const FADE_FOR_MS = 50_000;
+/** Then it goes. */
+const DROP_MS = 100_000;
+
+interface Flyer {
+  fix: Aircraft;
+  /** Drawn minus true, at `fixedAt`. Decays to nothing. */
+  dLon: number;
+  dLat: number;
+  dTrack: number;
+  fixedAt: number;
+}
+
+export interface Drawn {
+  aircraft: Aircraft;
+  position: Position;
+  track: number;
+  /** 1 fresh, falling to 0.25 as the fix gets old. */
+  freshness: number;
+}
+
+const ease = (t: number) => (t >= 1 ? 0 : (1 - t) ** 3);
+
+export class Glide {
+  private flyers = new Map<string, Flyer>();
+
+  get size() {
+    return this.flyers.size;
+  }
+
+  /**
+   * Takes new fixes. `now` is the server's clock, as everywhere in this class. Aircraft missing from
+   * the set stay: they may be outside the area asked for, and if they are gone they fade out.
+   */
+  update(aircraft: readonly Aircraft[], now: number) {
+    for (const fix of aircraft) {
+      const old = this.flyers.get(fix.hex);
+      // An older fix than the one held (a slower request landing late) changes nothing.
+      if (old && fix.positionAt < old.fix.positionAt) continue;
+      const was = old && this.at(old, now);
+      const next: Flyer = { fix, dLon: 0, dLat: 0, dTrack: 0, fixedAt: now };
+      if (was) {
+        const is = this.at(next, now);
+        const dLon = wrapLon(was.position[0] - is.position[0]);
+        const dLat = was.position[1] - is.position[1];
+        // A gap too big to be drift is a different place, not a correction: go there at once.
+        if (Math.abs(dLon) < 0.15 && Math.abs(dLat) < 0.15) {
+          next.dLon = dLon;
+          next.dLat = dLat;
+        }
+        next.dTrack = turn(is.track, was.track);
+      }
+      this.flyers.set(fix.hex, next);
+    }
+    for (const [hex, { fix }] of this.flyers) {
+      if (now - fix.positionAt > DROP_MS) this.flyers.delete(hex);
+    }
+  }
+
+  get(hex: string, now: number): Drawn | null {
+    const flyer = this.flyers.get(hex);
+    return flyer ? this.at(flyer, now) : null;
+  }
+
+  all(now: number): Drawn[] {
+    return Array.from(this.flyers.values(), (f) => this.at(f, now));
+  }
+
+  clear() {
+    this.flyers.clear();
+  }
+
+  private at({ fix, dLon, dLat, dTrack, fixedAt }: Flyer, now: number): Drawn {
+    const age = Math.max(0, now - fix.positionAt);
+    const left = ease((now - fixedAt) / BLEND_MS);
+    const moving = fix.track != null && fix.speed != null && fix.speed > 2;
+    const [lon, lat] = moving
+      ? project([fix.lon, fix.lat], fix.track!, (fix.speed! * Math.min(age, COAST_MS)) / 3_600_000)
+      : [fix.lon, fix.lat];
+    return {
+      aircraft: fix,
+      position: [wrapLon(lon + dLon * left), lat + dLat * left],
+      track: ((fix.track ?? 0) + dTrack * left + 360) % 360,
+      freshness: 1 - 0.75 * Math.max(0, Math.min(1, (age - FADE_FROM_MS) / FADE_FOR_MS)),
+    };
+  }
+}
+
+/**
+ * How often to redraw: often enough that the fastest aircraft moves about half a point each time, and
+ * no more, since every redraw costs battery. Zoomed out, a jet crosses a point in several seconds.
+ */
+export function frameInterval(zoom: number, lat: number): number {
+  const metersPerPoint = (78_271.5 * Math.cos((lat * Math.PI) / 180)) / 2 ** zoom;
+  const pointsPerSecond = 250 / metersPerPoint;
+  return Math.round(Math.max(33, Math.min(1000, 500 / pointsPerSecond)));
+}

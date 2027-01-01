@@ -1,0 +1,91 @@
+using Planetime.Server.Feeds;
+using Planetime.Server.Flights;
+using Planetime.Server.Geo;
+using Planetime.Server.Logos;
+using Planetime.Server.Photos;
+
+namespace Planetime.Server.Endpoints;
+
+/// <summary>The signed-in API. None of these opts out of the fallback policy.</summary>
+public static class AircraftEndpoints
+{
+    private const int MaxAircraft = 1500;
+
+    public static void MapAircraft(this IEndpointRouteBuilder app)
+    {
+        var api = app.MapGroup("/api/v1");
+        api.MapGet("/aircraft", LookAsync);
+        api.MapGet("/aircraft/{hex}", OpenAsync);
+        api.MapGet("/aircraft/{hex}/photo", PhotoAsync);
+        api.MapGet("/photos/{id:long}", ImageAsync);
+        api.MapGet("/airlines/{icao}/logo", LogoAsync);
+        api.MapGet("/search", SearchAsync);
+    }
+
+    private static async Task<IResult> LookAsync(string? bbox, LiveFeed feed, TimeProvider clock, CancellationToken cancel)
+    {
+        if (!Bbox.TryParse(bbox, out var view)) return Problem(400, "bbox must be west,south,east,north in degrees.");
+        var seen = await feed.LookAsync(view, cancel);
+        return Results.Json(new
+        {
+            now = clock.GetUtcNow().ToUnixTimeMilliseconds(),
+            refreshAfterMs = seen.RefreshAfterMs,
+            feed = seen.Feed,
+            truncated = seen.Aircraft.Count > MaxAircraft,
+            aircraft = seen.Aircraft.OrderByDescending(aircraft => aircraft.Altitude ?? (aircraft.OnGround ? -2000 : -1000)).Take(MaxAircraft),
+        });
+    }
+
+    private static async Task<IResult> OpenAsync(string hex, FlightDetails flights, CancellationToken cancel) =>
+        await flights.DescribeAsync(hex, cancel) is { } detail ? Results.Json(detail) : Problem(404, "This aircraft has not been seen in the last 10 minutes.");
+
+    private static async Task<IResult> PhotoAsync(string hex, FlightDetails flights, AircraftPhotos photos, CancellationToken cancel)
+    {
+        if (flights.Find(hex)?.Aircraft.Registration is not { } registration) return Problem(404, "This aircraft is not in sight, or its registration is not known.");
+        try
+        {
+            return await photos.FindAsync(registration, cancel) is { } photo
+                ? Results.Json(new
+                {
+                    imageUrl = $"/api/v1/photos/{photo.Id}",
+                    width = photo.Width,
+                    height = photo.Height,
+                    author = photo.Author,
+                    license = photo.License,
+                    licenseUrl = photo.LicenseUrl,
+                    sourceUrl = photo.SourceUrl,
+                })
+                : Problem(404, "There is no freely licensed photo of this aircraft.");
+        }
+        catch (CommonsUnavailableException)
+        {
+            return Problem(503, "Wikimedia Commons cannot be searched right now.");
+        }
+    }
+
+    private static async Task<IResult> ImageAsync(long id, AircraftPhotos photos, HttpResponse response, CancellationToken cancel)
+    {
+        try
+        {
+            return await photos.OpenAsync(id, cancel) is { } path ? Cached(response, TimeSpan.FromDays(30), path, "image/jpeg") : Problem(404, "There is no such photo.");
+        }
+        catch (CommonsUnavailableException)
+        {
+            return Problem(503, "The photo cannot be fetched right now.");
+        }
+    }
+
+    private static async Task<IResult> LogoAsync(string icao, AirlineLogos logos, HttpResponse response, CancellationToken cancel) =>
+        await logos.FindAsync(icao, cancel) is { } path ? Cached(response, TimeSpan.FromDays(7), path, "image/png") : Problem(404, "There is no logo for this airline.");
+
+    private static async Task<IResult> SearchAsync(string? q, Search search, CancellationToken cancel) =>
+        q?.Trim().Length is >= 2 and <= 40 ? Results.Json(await search.FindAsync(q, cancel)) : Problem(400, "q must be 2 to 40 characters.");
+
+    private static IResult Cached(HttpResponse response, TimeSpan age, string path, string type)
+    {
+        response.Headers.CacheControl = $"private, max-age={(int)age.TotalSeconds}";
+        return Results.File(path, type, lastModified: File.GetLastWriteTimeUtc(path));
+    }
+
+    private static IResult Problem(int status, string title) => Results.Problem(statusCode: status, title: title);
+}

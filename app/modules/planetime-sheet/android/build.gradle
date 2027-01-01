@@ -1,0 +1,47 @@
+buildscript {
+  repositories {
+    mavenCentral()
+  }
+  dependencies {
+    classpath("org.jetbrains.kotlin.plugin.compose:org.jetbrains.kotlin.plugin.compose.gradle.plugin:${kotlinVersion}")
+  }
+}
+
+apply plugin: 'com.android.library'
+apply plugin: 'expo-module-gradle-plugin'
+apply plugin: 'org.jetbrains.kotlin.plugin.compose'
+
+group = 'expo.modules.planetimesheet'
+version = '0.1.0'
+
+android {
+  namespace "expo.modules.planetimesheet"
+  defaultConfig {
+    versionCode 1
+    versionName "0.1.0"
+  }
+  buildFeatures {
+    compose true
+  }
+  lintOptions {
+    abortOnError false
+  }
+}
+
+// Expo UI comes as a built library, unless autolinking was told to build it from source.
+def expoUi = {
+  def built = findProject(':expo-ui')
+  if (built != null) return built
+  def manifest = new File(["node", "--print", "require.resolve('@expo/ui/package.json')"].execute(null, rootDir).text.trim())
+  return "expo.modules.ui:expo.modules.ui:${new groovy.json.JsonSlurper().parse(manifest).version}"
+}
+
+dependencies {
+  implementation 'com.facebook.react:react-android'
+  implementation expoUi()
+  // The versions Expo UI builds with, so there is one Compose in the app.
+  implementation 'androidx.activity:activity-compose:1.10.1'
+  implementation 'androidx.compose.foundation:foundation-android:1.12.1'
+  implementation 'androidx.compose.ui:ui-android:1.12.1'
+  implementation 'androidx.compose.material3:material3-android:1.5.0-beta01'
+}

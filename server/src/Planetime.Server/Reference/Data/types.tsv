@@ -1,0 +1,496 @@
+A10	Fairchild Republic	A-10 Thunderbolt II	Military	jet
+A109	Leonardo	AW109	Helicopter	helicopter
+A119	Leonardo	AW119 Koala	Helicopter	helicopter
+A124	Antonov	An-124 Ruslan	Airliner	heavy
+A139	Leonardo	AW139	Helicopter	helicopter
+A169	Leonardo	AW169	Helicopter	helicopter
+A189	Leonardo	AW189	Helicopter	helicopter
+A19N	Airbus	A319neo	Airliner	jet
+A20N	Airbus	A320neo	Airliner	jet
+A21N	Airbus	A321neo	Airliner	jet
+A225	Antonov	An-225 Mriya	Military	heavy
+A306	Airbus	A300-600	Airliner	heavy
+A30B	Airbus	A300B4	Airliner	heavy
+A310	Airbus	A310	Airliner	heavy
+A318	Airbus	A318	Airliner	jet
+A319	Airbus	A319	Airliner	jet
+A320	Airbus	A320	Airliner	jet
+A321	Airbus	A321	Airliner	jet
+A332	Airbus	A330-200	Airliner	heavy
+A333	Airbus	A330-300	Airliner	heavy
+A337	Airbus	A330-700L BelugaXL	Airliner	heavy
+A338	Airbus	A330-800neo	Airliner	heavy
+A339	Airbus	A330-900neo	Airliner	heavy
+A342	Airbus	A340-200	Airliner	heavy
+A343	Airbus	A340-300	Airliner	heavy
+A345	Airbus	A340-500	Airliner	heavy
+A346	Airbus	A340-600	Airliner	heavy
+A359	Airbus	A350-900	Airliner	heavy
+A35K	Airbus	A350-1000	Airliner	heavy
+A388	Airbus	A380-800	Airliner	heavy
+A3ST	Airbus	A300-600ST Beluga	Airliner	heavy
+A400	Airbus	A400M Atlas	Military	turboprop
+AA1	Grumman American	AA-1	Light aircraft	light
+AA5	Grumman American	AA-5 Tiger	Light aircraft	light
+AC11	Rockwell	Commander 112	Light aircraft	light
+AC50	Aero Commander	500	Light aircraft	light
+AC90	Rockwell	Turbo Commander 690	Turboprop	turboprop
+AEST	Piper	Aerostar	Light aircraft	light
+AJ27	COMAC	ARJ21-700	Regional jet	regional
+AJET	Dassault/Dornier	Alpha Jet	Military	jet
+AN12	Antonov	An-12	Turboprop	turboprop
+AN24	Antonov	An-24	Turboprop	turboprop
+AN26	Antonov	An-26	Turboprop	turboprop
+AS20	Schleicher	ASW 20	Glider	glider
+AS21	Schleicher	ASK 21	Glider	glider
+AS32	Airbus Helicopters	AS332 Super Puma	Helicopter	helicopter
+AS50	Airbus Helicopters	AS350 Écureuil	Helicopter	helicopter
+AS55	Airbus Helicopters	AS355 Écureuil 2	Helicopter	helicopter
+AS65	Airbus Helicopters	AS365 Dauphin	Helicopter	helicopter
+ASTR	IAI	Astra	Business jet	regional
+AT43	ATR	42-300	Turboprop	turboprop
+AT45	ATR	42-500	Turboprop	turboprop
+AT46	ATR	42-600	Turboprop	turboprop
+AT5T	Air Tractor	AT-502	Turboprop	light
+AT6T	Air Tractor	AT-602	Turboprop	light
+AT72	ATR	72-200	Turboprop	turboprop
+AT75	ATR	72-500	Turboprop	turboprop
+AT76	ATR	72-600	Turboprop	turboprop
+AT8T	Air Tractor	AT-802	Turboprop	light
+ATP	BAe	ATP	Turboprop	turboprop
+B06	Bell	206 JetRanger	Helicopter	helicopter
+B06T	Bell	206L TwinRanger	Helicopter	helicopter
+B1	Rockwell	B-1B Lancer	Military	jet
+B105	MBB	Bo 105	Helicopter	helicopter
+B190	Beechcraft	1900	Turboprop	turboprop
+B2	Northrop Grumman	B-2 Spirit	Military	jet
+B212	Bell	212	Helicopter	helicopter
+B222	Bell	222	Helicopter	helicopter
+B350	Beechcraft	King Air 350	Turboprop	turboprop
+B36T	Beechcraft	Turbine Bonanza	Light aircraft	light
+B37M	Boeing	737 MAX 7	Airliner	jet
+B38M	Boeing	737 MAX 8	Airliner	jet
+B39M	Boeing	737 MAX 9	Airliner	jet
+B3XM	Boeing	737 MAX 10	Airliner	jet
+B407	Bell	407	Helicopter	helicopter
+B412	Bell	412	Helicopter	helicopter
+B427	Bell	427	Helicopter	helicopter
+B429	Bell	429	Helicopter	helicopter
+B430	Bell	430	Helicopter	helicopter
+B461	BAe	146-100	Airliner	jet
+B462	BAe	146-200	Airliner	jet
+B463	BAe	146-300	Airliner	jet
+B47G	Bell	47G	Helicopter	helicopter
+B505	Bell	505 Jet Ranger X	Helicopter	helicopter
+B52	Boeing	B-52 Stratofortress	Military	heavy
+B712	Boeing	717-200	Airliner	jet
+B721	Boeing	727-100	Airliner	jet
+B722	Boeing	727-200	Airliner	jet
+B731	Boeing	737-100	Airliner	jet
+B732	Boeing	737-200	Airliner	jet
+B733	Boeing	737-300	Airliner	jet
+B734	Boeing	737-400	Airliner	jet
+B735	Boeing	737-500	Airliner	jet
+B736	Boeing	737-600	Airliner	jet
+B737	Boeing	737-700	Airliner	jet
+B738	Boeing	737-800	Airliner	jet
+B739	Boeing	737-900	Airliner	jet
+B741	Boeing	747-100	Airliner	heavy
+B742	Boeing	747-200	Airliner	heavy
+B743	Boeing	747-300	Airliner	heavy
+B744	Boeing	747-400	Airliner	heavy
+B748	Boeing	747-8	Airliner	heavy
+B74S	Boeing	747SP	Airliner	heavy
+B752	Boeing	757-200	Airliner	jet
+B753	Boeing	757-300	Airliner	jet
+B762	Boeing	767-200	Airliner	heavy
+B763	Boeing	767-300	Airliner	heavy
+B764	Boeing	767-400ER	Airliner	heavy
+B772	Boeing	777-200	Airliner	heavy
+B773	Boeing	777-300	Airliner	heavy
+B778	Boeing	777-8	Airliner	heavy
+B779	Boeing	777-9	Airliner	heavy
+B77L	Boeing	777-200LR / 777F	Airliner	heavy
+B77W	Boeing	777-300ER	Airliner	heavy
+B788	Boeing	787-8	Airliner	heavy
+B789	Boeing	787-9	Airliner	heavy
+B78X	Boeing	787-10	Airliner	heavy
+BALL	Hot-air	balloon	Balloon	balloon
+BCS1	Airbus	A220-100	Airliner	jet
+BCS3	Airbus	A220-300	Airliner	jet
+BE10	Beechcraft	King Air 100	Turboprop	turboprop
+BE17	Beechcraft	Staggerwing	Light aircraft	light
+BE18	Beechcraft	Model 18	Light aircraft	light
+BE19	Beechcraft	Sport	Light aircraft	light
+BE20	Beechcraft	King Air 200	Turboprop	turboprop
+BE23	Beechcraft	Musketeer	Light aircraft	light
+BE24	Beechcraft	Sierra	Light aircraft	light
+BE30	Beechcraft	King Air 300	Turboprop	turboprop
+BE33	Beechcraft	Bonanza 33	Light aircraft	light
+BE35	Beechcraft	Bonanza 35	Light aircraft	light
+BE36	Beechcraft	Bonanza 36	Light aircraft	light
+BE40	Beechcraft	Beechjet 400	Business jet	regional
+BE50	Beechcraft	Twin Bonanza	Light aircraft	light
+BE55	Beechcraft	Baron 55	Light aircraft	light
+BE58	Beechcraft	Baron 58	Light aircraft	light
+BE60	Beechcraft	Duke	Light aircraft	light
+BE65	Beechcraft	Queen Air 65	Light aircraft	light
+BE76	Beechcraft	Duchess	Light aircraft	light
+BE77	Beechcraft	Skipper	Light aircraft	light
+BE95	Beechcraft	Travel Air	Light aircraft	light
+BE99	Beechcraft	99 Airliner	Turboprop	turboprop
+BE9L	Beechcraft	King Air 90	Turboprop	turboprop
+BE9T	Beechcraft	King Air F90	Turboprop	turboprop
+BK17	MBB/Kawasaki	BK 117	Helicopter	helicopter
+BL17	Bellanca	Viking	Light aircraft	light
+BL8	American Champion	Decathlon	Light aircraft	light
+BLCF	Boeing	747-400LCF Dreamlifter	Airliner	heavy
+C08T	Cessna	408 SkyCourier	Turboprop	light
+C120	Cessna	120	Light aircraft	light
+C130	Lockheed	C-130 Hercules	Military	turboprop
+C140	Cessna	140	Light aircraft	light
+C150	Cessna	150	Light aircraft	light
+C152	Cessna	152	Light aircraft	light
+C160	Transall	C-160	Military	turboprop
+C162	Cessna	162 Skycatcher	Light aircraft	light
+C17	Boeing	C-17 Globemaster III	Military	heavy
+C170	Cessna	170	Light aircraft	light
+C172	Cessna	172 Skyhawk	Light aircraft	light
+C175	Cessna	175 Skylark	Light aircraft	light
+C177	Cessna	177 Cardinal	Light aircraft	light
+C180	Cessna	180 Skywagon	Light aircraft	light
+C182	Cessna	182 Skylane	Light aircraft	light
+C185	Cessna	185 Skywagon	Light aircraft	light
+C188	Cessna	188 AGwagon	Light aircraft	light
+C195	Cessna	195	Light aircraft	light
+C205	Cessna	205	Light aircraft	light
+C206	Cessna	206 Stationair	Light aircraft	light
+C207	Cessna	207 Skywagon	Light aircraft	light
+C208	Cessna	208 Caravan	Turboprop	light
+C210	Cessna	210 Centurion	Light aircraft	light
+C212	CASA	C-212 Aviocar	Turboprop	turboprop
+C240	Cessna	TTx	Light aircraft	light
+C25A	Cessna	Citation CJ2	Business jet	regional
+C25B	Cessna	Citation CJ3	Business jet	regional
+C25C	Cessna	Citation CJ4	Business jet	regional
+C25M	Cessna	Citation M2	Business jet	regional
+C27J	Leonardo	C-27J Spartan	Military	turboprop
+C295	Airbus	C295	Military	turboprop
+C303	Cessna	T303 Crusader	Light aircraft	light
+C30J	Lockheed Martin	C-130J Super Hercules	Military	turboprop
+C310	Cessna	310	Light aircraft	light
+C320	Cessna	320 Skyknight	Light aircraft	light
+C337	Cessna	337 Skymaster	Light aircraft	light
+C340	Cessna	340	Light aircraft	light
+C402	Cessna	402	Light aircraft	light
+C404	Cessna	404 Titan	Light aircraft	light
+C414	Cessna	414 Chancellor	Light aircraft	light
+C421	Cessna	421 Golden Eagle	Light aircraft	light
+C425	Cessna	425 Conquest I	Turboprop	turboprop
+C441	Cessna	441 Conquest II	Turboprop	turboprop
+C500	Cessna	Citation I	Business jet	regional
+C501	Cessna	Citation I/SP	Business jet	regional
+C510	Cessna	Citation Mustang	Business jet	regional
+C525	Cessna	CitationJet	Business jet	regional
+C550	Cessna	Citation II	Business jet	regional
+C551	Cessna	Citation II/SP	Business jet	regional
+C55B	Cessna	Citation Bravo	Business jet	regional
+C560	Cessna	Citation V	Business jet	regional
+C56X	Cessna	Citation Excel	Business jet	regional
+C5M	Lockheed	C-5M Super Galaxy	Military	heavy
+C650	Cessna	Citation III	Business jet	regional
+C680	Cessna	Citation Sovereign	Business jet	regional
+C68A	Cessna	Citation Latitude	Business jet	regional
+C700	Cessna	Citation Longitude	Business jet	regional
+C72R	Cessna	172RG Cutlass	Light aircraft	light
+C750	Cessna	Citation X	Business jet	regional
+C77R	Cessna	177RG Cardinal	Light aircraft	light
+C82R	Cessna	R182 Skylane RG	Light aircraft	light
+C82S	Cessna	T182 Turbo Skylane	Light aircraft	light
+C82T	Cessna	TR182 Turbo Skylane RG	Light aircraft	light
+C919	COMAC	C919	Airliner	jet
+CH7A	Champion	Citabria	Light aircraft	light
+CH7B	American Champion	Citabria	Light aircraft	light
+CL30	Bombardier	Challenger 300	Business jet	regional
+CL35	Bombardier	Challenger 350	Business jet	regional
+CL60	Bombardier	Challenger 600	Business jet	regional
+CN35	CASA/IPTN	CN-235	Military	turboprop
+COL3	Lancair	Columbia 300	Light aircraft	light
+COL4	Lancair	Columbia 400	Light aircraft	light
+CRJ1	Bombardier	CRJ100	Regional jet	regional
+CRJ2	Bombardier	CRJ200	Regional jet	regional
+CRJ7	Bombardier	CRJ700	Regional jet	regional
+CRJ9	Bombardier	CRJ900	Regional jet	regional
+CRJX	Bombardier	CRJ1000	Regional jet	regional
+CRUZ	CZAW	SportCruiser	Light aircraft	light
+D228	Dornier	228	Turboprop	turboprop
+D328	Dornier	328	Turboprop	turboprop
+DA40	Diamond	DA40 Star	Light aircraft	light
+DA42	Diamond	DA42 Twin Star	Light aircraft	light
+DA62	Diamond	DA62	Light aircraft	light
+DC10	McDonnell Douglas	DC-10	Airliner	heavy
+DC3	Douglas	DC-3	Light aircraft	light
+DC87	Douglas	DC-8-70	Airliner	heavy
+DC91	Douglas	DC-9-10	Airliner	jet
+DC93	Douglas	DC-9-30	Airliner	jet
+DC95	Douglas	DC-9-50	Airliner	jet
+DG80	DG Flugzeugbau	DG-800	Glider	glider
+DH2T	De Havilland Canada	DHC-2 Turbo Beaver	Turboprop	light
+DH3T	De Havilland Canada	DHC-3 Turbo Otter	Turboprop	light
+DH8A	De Havilland Canada	Dash 8-100	Turboprop	turboprop
+DH8B	De Havilland Canada	Dash 8-200	Turboprop	turboprop
+DH8C	De Havilland Canada	Dash 8-300	Turboprop	turboprop
+DH8D	De Havilland Canada	Dash 8-400	Turboprop	turboprop
+DHC2	De Havilland Canada	DHC-2 Beaver	Turboprop	light
+DHC3	De Havilland Canada	DHC-3 Otter	Turboprop	light
+DHC6	De Havilland Canada	DHC-6 Twin Otter	Turboprop	turboprop
+DHC7	De Havilland Canada	Dash 7	Turboprop	turboprop
+DIMO	Diamond	HK36 Dimona	Light aircraft	light
+DISC	Schempp-Hirth	Discus	Glider	glider
+DR40	Robin	DR400	Light aircraft	light
+DUOD	Schempp-Hirth	Duo Discus	Glider	glider
+DV20	Diamond	DA20 Katana	Light aircraft	light
+E110	Embraer	EMB 110 Bandeirante	Turboprop	turboprop
+E120	Embraer	EMB 120 Brasilia	Turboprop	turboprop
+E135	Embraer	ERJ-135	Regional jet	regional
+E145	Embraer	ERJ-145	Regional jet	regional
+E170	Embraer	E170	Regional jet	regional
+E190	Embraer	E190	Airliner	jet
+E195	Embraer	E195	Airliner	jet
+E2	Northrop Grumman	E-2 Hawkeye	Military	turboprop
+E290	Embraer	E190-E2	Airliner	jet
+E295	Embraer	E195-E2	Airliner	jet
+E314	Embraer	EMB 314 Super Tucano	Military	light
+E35L	Embraer	Legacy 600	Business jet	regional
+E3CF	Boeing	E-3 Sentry	Military	heavy
+E3TF	Boeing	E-3 Sentry	Military	heavy
+E45X	Embraer	ERJ-145XR	Regional jet	regional
+E50P	Embraer	Phenom 100	Business jet	regional
+E545	Embraer	Praetor 500	Business jet	regional
+E550	Embraer	Praetor 600	Business jet	regional
+E55P	Embraer	Phenom 300	Business jet	regional
+E6	Boeing	E-6 Mercury	Military	heavy
+E75L	Embraer	E175	Regional jet	regional
+E75S	Embraer	E175	Regional jet	regional
+EA50	Eclipse	500	Business jet	regional
+EC20	Airbus Helicopters	H120 Colibri	Helicopter	helicopter
+EC25	Airbus Helicopters	H225 Super Puma	Helicopter	helicopter
+EC30	Airbus Helicopters	H130	Helicopter	helicopter
+EC35	Airbus Helicopters	H135	Helicopter	helicopter
+EC45	Airbus Helicopters	H145	Helicopter	helicopter
+EC55	Airbus Helicopters	H155	Helicopter	helicopter
+EC75	Airbus Helicopters	H175	Helicopter	helicopter
+EN28	Enstrom	280	Helicopter	helicopter
+EN48	Enstrom	480	Helicopter	helicopter
+EPIC	Epic	LT	Turboprop	light
+ERCO	Ercoupe	415	Light aircraft	light
+EUFI	Eurofighter	Typhoon	Military	jet
+EV97	Evektor	EV-97 Eurostar	Light aircraft	light
+EVOT	Lancair	Evolution	Light aircraft	light
+EXPL	MD Helicopters	MD Explorer	Helicopter	helicopter
+F100	Fokker	100	Airliner	jet
+F15	Boeing	F-15 Eagle	Military	jet
+F16	Lockheed Martin	F-16 Fighting Falcon	Military	jet
+F18H	Boeing	F/A-18 Hornet	Military	jet
+F18S	Boeing	F/A-18 Super Hornet	Military	jet
+F22	Lockheed Martin	F-22 Raptor	Military	jet
+F27	Fokker	F27 Friendship	Turboprop	turboprop
+F2TH	Dassault	Falcon 2000	Business jet	regional
+F35	Lockheed Martin	F-35 Lightning II	Military	jet
+F5	Northrop	F-5 Tiger II	Military	jet
+F50	Fokker	50	Turboprop	turboprop
+F70	Fokker	70	Airliner	jet
+F900	Dassault	Falcon 900	Business jet	regional
+FA10	Dassault	Falcon 10	Business jet	regional
+FA20	Dassault	Falcon 20	Business jet	regional
+FA50	Dassault	Falcon 50	Business jet	regional
+FA6X	Dassault	Falcon 6X	Business jet	regional
+FA7X	Dassault	Falcon 7X	Business jet	regional
+FA8X	Dassault	Falcon 8X	Business jet	regional
+G115	Grob	G 115	Light aircraft	light
+G150	Gulfstream	G150	Business jet	regional
+G280	Gulfstream	G280	Business jet	regional
+G2CA	Guimbal	Cabri G2	Helicopter	helicopter
+GA4C	Gulfstream	G400	Business jet	regional
+GA5C	Gulfstream	G500	Business jet	regional
+GA6C	Gulfstream	G600	Business jet	regional
+GA7	Grumman American	GA-7 Cougar	Light aircraft	light
+GA7C	Gulfstream	G700	Business jet	regional
+GA8C	Gulfstream	G800	Business jet	regional
+GALX	Gulfstream	G200	Business jet	regional
+GL5T	Bombardier	Global 5000	Business jet	regional
+GL7T	Bombardier	Global 7500	Business jet	regional
+GLAS	Glasair	Glasair	Light aircraft	light
+GLEX	Bombardier	Global Express	Business jet	regional
+GLF2	Gulfstream	II	Business jet	regional
+GLF3	Gulfstream	III	Business jet	regional
+GLF4	Gulfstream	IV	Business jet	regional
+GLF5	Gulfstream	V	Business jet	regional
+GLF6	Gulfstream	G650	Business jet	regional
+GLID	Glider	sailplane	Glider	glider
+GR4	Panavia	Tornado	Military	jet
+H25B	Hawker	800	Business jet	regional
+H25C	Hawker	1000	Business jet	regional
+H269	Schweizer	269	Helicopter	helicopter
+H47	Boeing	CH-47 Chinook	Military	helicopter
+H500	MD Helicopters	MD 500	Helicopter	helicopter
+H53	Sikorsky	CH-53 Sea Stallion	Military	helicopter
+H53S	Sikorsky	CH-53E Super Stallion	Military	helicopter
+H60	Sikorsky	UH-60 Black Hawk	Military	helicopter
+H64	Boeing	AH-64 Apache	Military	helicopter
+HA4T	Hawker	4000	Business jet	regional
+HAWK	BAE Systems	Hawk	Military	jet
+HDJT	Honda	HA-420 HondaJet	Business jet	regional
+HRON	IAI	Heron	Drone	drone
+IL76	Ilyushin	Il-76	Military	heavy
+IL96	Ilyushin	Il-96	Airliner	heavy
+J3	Piper	J-3 Cub	Light aircraft	light
+J328	Fairchild Dornier	328JET	Regional jet	regional
+JS31	BAe	Jetstream 31	Turboprop	turboprop
+JS32	BAe	Jetstream 32	Turboprop	turboprop
+JS41	BAe	Jetstream 41	Turboprop	turboprop
+K100	Daher	Kodiak 100	Turboprop	light
+K35E	Boeing	KC-135 Stratotanker	Military	heavy
+K35R	Boeing	KC-135R Stratotanker	Military	heavy
+K900	Daher	Kodiak 900	Turboprop	light
+KC2	Kawasaki	C-2	Military	heavy
+L101	Lockheed	L-1011 TriStar	Airliner	heavy
+L410	Let	L-410 Turbolet	Turboprop	turboprop
+LA4	Lake	LA-4	Light aircraft	light
+LEG2	Lancair	Legacy	Light aircraft	light
+LGEZ	Rutan	Long-EZ	Light aircraft	light
+LJ23	Learjet	23	Business jet	regional
+LJ24	Learjet	24	Business jet	regional
+LJ25	Learjet	25	Business jet	regional
+LJ31	Learjet	31	Business jet	regional
+LJ35	Learjet	35	Business jet	regional
+LJ40	Learjet	40	Business jet	regional
+LJ45	Learjet	45	Business jet	regional
+LJ55	Learjet	55	Business jet	regional
+LJ60	Learjet	60	Business jet	regional
+LJ70	Learjet	70	Business jet	regional
+LJ75	Learjet	75	Business jet	regional
+LNC2	Lancair	360	Light aircraft	light
+LNC4	Lancair	IV	Light aircraft	light
+LS8	Rolladen-Schneider	LS8	Glider	glider
+LYNX	Westland	Lynx	Military	helicopter
+M20P	Mooney	M20	Light aircraft	light
+M20T	Mooney	M20 Turbo	Light aircraft	light
+M5	Maule	M-5	Light aircraft	light
+M600	Piper	M600	Turboprop	light
+M7	Maule	M-7	Light aircraft	light
+MD11	McDonnell Douglas	MD-11	Airliner	heavy
+MD81	McDonnell Douglas	MD-81	Airliner	jet
+MD82	McDonnell Douglas	MD-82	Airliner	jet
+MD83	McDonnell Douglas	MD-83	Airliner	jet
+MD87	McDonnell Douglas	MD-87	Airliner	jet
+MD88	McDonnell Douglas	MD-88	Airliner	jet
+MD90	McDonnell Douglas	MD-90	Airliner	jet
+MU2	Mitsubishi	MU-2	Turboprop	turboprop
+MU30	Mitsubishi	MU-300 Diamond	Business jet	regional
+NAVI	Ryan	Navion	Light aircraft	light
+NG5	BRM Aero	Bristell	Light aircraft	light
+NH90	NHIndustries	NH90	Military	helicopter
+P180	Piaggio	P.180 Avanti	Turboprop	turboprop
+P210	Cessna	P210 Centurion	Light aircraft	light
+P28A	Piper	PA-28 Cherokee	Light aircraft	light
+P28B	Piper	PA-28 Dakota	Light aircraft	light
+P28R	Piper	PA-28R Arrow	Light aircraft	light
+P28T	Piper	PA-28RT Turbo Arrow	Light aircraft	light
+P28U	Piper	PA-28RT Arrow IV	Light aircraft	light
+P3	Lockheed	P-3 Orion	Military	turboprop
+P32R	Piper	PA-32R Saratoga	Light aircraft	light
+P32T	Piper	PA-32RT Turbo Lance	Light aircraft	light
+P46T	Piper	PA-46 Meridian	Turboprop	light
+P51	North American	P-51 Mustang	Military	light
+P68	Partenavia	P.68	Light aircraft	light
+P8	Boeing	P-8 Poseidon	Military	jet
+PA11	Piper	PA-11 Cub Special	Light aircraft	light
+PA12	Piper	PA-12 Super Cruiser	Light aircraft	light
+PA16	Piper	PA-16 Clipper	Light aircraft	light
+PA18	Piper	PA-18 Super Cub	Light aircraft	light
+PA20	Piper	PA-20 Pacer	Light aircraft	light
+PA22	Piper	PA-22 Tri-Pacer	Light aircraft	light
+PA23	Piper	PA-23 Apache	Light aircraft	light
+PA24	Piper	PA-24 Comanche	Light aircraft	light
+PA25	Piper	PA-25 Pawnee	Light aircraft	light
+PA27	Piper	PA-23 Aztec	Light aircraft	light
+PA30	Piper	PA-30 Twin Comanche	Light aircraft	light
+PA31	Piper	PA-31 Navajo	Light aircraft	light
+PA32	Piper	PA-32 Cherokee Six	Light aircraft	light
+PA34	Piper	PA-34 Seneca	Light aircraft	light
+PA38	Piper	PA-38 Tomahawk	Light aircraft	light
+PA44	Piper	PA-44 Seminole	Light aircraft	light
+PA46	Piper	PA-46 Malibu	Light aircraft	light
+PAY1	Piper	Cheyenne I	Turboprop	turboprop
+PAY2	Piper	Cheyenne II	Turboprop	turboprop
+PAY3	Piper	Cheyenne III	Turboprop	turboprop
+PC12	Pilatus	PC-12	Turboprop	light
+PC21	Pilatus	PC-21	Military	light
+PC24	Pilatus	PC-24	Business jet	regional
+PC6T	Pilatus	PC-6 Turbo Porter	Turboprop	light
+PC7	Pilatus	PC-7	Military	light
+PC9	Pilatus	PC-9	Military	light
+PIVI	Pipistrel	Virus	Light aircraft	light
+PRM1	Beechcraft	Premier I	Business jet	regional
+PTS2	Pitts	S-2	Light aircraft	light
+Q1	General Atomics	MQ-1 Predator	Drone	drone
+Q4	Northrop Grumman	RQ-4 Global Hawk	Drone	drone
+Q9	General Atomics	MQ-9 Reaper	Drone	drone
+R135	Boeing	RC-135	Military	heavy
+R22	Robinson	R22	Helicopter	helicopter
+R44	Robinson	R44	Helicopter	helicopter
+R66	Robinson	R66	Helicopter	helicopter
+RFAL	Dassault	Rafale	Military	jet
+RJ1H	Avro	RJ100	Airliner	jet
+RJ85	Avro	RJ85	Airliner	jet
+RV10	Van's	RV-10	Light aircraft	light
+RV12	Van's	RV-12	Light aircraft	light
+RV14	Van's	RV-14	Light aircraft	light
+RV3	Van's	RV-3	Light aircraft	light
+RV4	Van's	RV-4	Light aircraft	light
+RV6	Van's	RV-6	Light aircraft	light
+RV7	Van's	RV-7	Light aircraft	light
+RV8	Van's	RV-8	Light aircraft	light
+RV9	Van's	RV-9	Light aircraft	light
+S10S	Stemme	S10	Glider	glider
+S22T	Cirrus	SR22T	Light aircraft	light
+S61	Sikorsky	S-61	Helicopter	helicopter
+S76	Sikorsky	S-76	Helicopter	helicopter
+S92	Sikorsky	S-92	Helicopter	helicopter
+SB20	Saab	2000	Turboprop	turboprop
+SB39	Saab	JAS 39 Gripen	Military	jet
+SBR1	North American	Sabreliner	Business jet	regional
+SF34	Saab	340	Turboprop	turboprop
+SF50	Cirrus	SF50 Vision Jet	Business jet	regional
+SH36	Short	360	Turboprop	turboprop
+SHIP	Airship	airship	Balloon	balloon
+SLG2	The Airplane Factory	Sling 2	Light aircraft	light
+SLG4	The Airplane Factory	Sling 4	Light aircraft	light
+SR20	Cirrus	SR20	Light aircraft	light
+SR22	Cirrus	SR22	Light aircraft	light
+SU95	Sukhoi	Superjet 100	Airliner	jet
+SW3	Swearingen	Merlin III	Turboprop	turboprop
+SW4	Fairchild Swearingen	Metroliner	Turboprop	turboprop
+SYMP	OMF	Symphony 160	Light aircraft	light
+T18	Thorp	T-18	Light aircraft	light
+T204	Tupolev	Tu-204	Airliner	jet
+T34P	Beechcraft	T-34 Mentor	Military	light
+T38	Northrop	T-38 Talon	Military	jet
+T45	Boeing	T-45 Goshawk	Military	jet
+T6	North American	T-6 Texan	Military	light
+TAMP	Socata	TB-9 Tampico	Light aircraft	light
+TBM7	Daher	TBM 700	Turboprop	light
+TBM8	Daher	TBM 850	Turboprop	light
+TBM9	Daher	TBM 900	Turboprop	light
+TEX2	Beechcraft	T-6 Texan II	Military	light
+TOBA	Socata	TB-10 Tobago	Light aircraft	light
+TRIN	Socata	TB-20 Trinidad	Light aircraft	light
+TUCA	Embraer	EMB 312 Tucano	Military	light
+U2	Lockheed	U-2 Dragon Lady	Military	jet
+UH1	Bell	UH-1 Iroquois	Military	helicopter
+UH1Y	Bell	UH-1Y Venom	Military	helicopter
+V22	Bell Boeing	V-22 Osprey	Military	helicopter
+VENT	Schempp-Hirth	Ventus	Glider	glider
+VEZE	Rutan	VariEze	Light aircraft	light
+WW24	IAI	Westwind	Business jet	regional

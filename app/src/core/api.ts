@@ -1,0 +1,160 @@
+/** The server's JSON (docs/API.md). Times are Unix ms; nm, ft, kt, ft/min, degrees true. */
+
+export type Shape =
+  | 'jet'
+  | 'heavy'
+  | 'regional'
+  | 'turboprop'
+  | 'light'
+  | 'helicopter'
+  | 'glider'
+  | 'balloon'
+  | 'drone'
+  | 'vehicle'
+  | 'unknown';
+
+export interface Aircraft {
+  hex: string;
+  callsign: string | null;
+  registration: string | null;
+  typeCode: string | null;
+  shape: Shape;
+  lat: number;
+  lon: number;
+  track: number | null;
+  altitude: number | null;
+  onGround: boolean;
+  speed: number | null;
+  verticalRate: number | null;
+  positionAt: number;
+  emergency: string | null;
+  military: boolean;
+}
+
+export interface Feed {
+  state: 'live' | 'slowed' | 'exhausted' | 'down';
+  source: string;
+  ageMs: number | null;
+  remainingToday: number | null;
+  limitToday: number | null;
+}
+
+export interface Sky {
+  now: number;
+  refreshAfterMs: number;
+  feed: Feed;
+  truncated: boolean;
+  aircraft: Aircraft[];
+}
+
+export interface Airport {
+  icao: string;
+  iata: string | null;
+  name: string;
+  shortName: string;
+  city: string | null;
+  country: string | null;
+  lat: number;
+  lon: number;
+  elevation: number | null;
+}
+
+export interface Airline {
+  icao: string;
+  iata: string | null;
+  name: string;
+  logoUrl: string | null;
+}
+
+export interface Flight {
+  number: string | null;
+  callsign: string;
+  airline: Airline | null;
+  origin: Airport | null;
+  destination: Airport | null;
+  routeConfidence: 'likely' | 'unconfirmed' | 'filed' | null;
+}
+
+export interface Airframe {
+  typeCode: string | null;
+  manufacturer: string | null;
+  model: string | null;
+  name: string | null;
+  kind: string | null;
+  registration: string | null;
+  country: string | null;
+}
+
+/** `[lon, lat, altitude, at]` */
+export type TrailPoint = [number, number, number | null, number];
+
+export interface Stop {
+  scheduled: number | null;
+  estimated: number | null;
+  actual: number | null;
+  terminal: string | null;
+  gate: string | null;
+  baggage?: string | null;
+}
+
+export interface Plan {
+  source: string;
+  status: string | null;
+  departure: Stop;
+  arrival: Stop;
+  filedRoute: string | null;
+  filedAltitude: number | null;
+  codeshares: string[];
+}
+
+export interface Detail {
+  now: number;
+  refreshAfterMs: number;
+  feed: Feed;
+  aircraft: Aircraft;
+  flight: Flight | null;
+  airframe: Airframe | null;
+  trail: TrailPoint[];
+  progress: {
+    fraction: number;
+    flownNm: number;
+    remainingNm: number;
+    etaMs: number | null;
+  } | null;
+  plan: Plan | null;
+}
+
+export interface Photo {
+  imageUrl: string;
+  width: number;
+  height: number;
+  author: string | null;
+  license: string | null;
+  licenseUrl: string | null;
+  sourceUrl: string | null;
+}
+
+export interface SearchResults {
+  aircraft: { aircraft: Aircraft; title: string; subtitle: string | null }[];
+  airports: Airport[];
+}
+
+export interface ServerInfo {
+  name: string;
+  version: string;
+  auth: {
+    mode: 'none' | 'oidc';
+    issuer: string | null;
+    clientId: string | null;
+    scopes: string[];
+  };
+  map: { darkStyleUrl: string; lightStyleUrl: string };
+  features: {
+    photos: boolean;
+    logos: boolean;
+    flightPlans: boolean;
+    /** Missing on a server from before it existed. */
+    telemetry?: boolean;
+  };
+  attribution: { text: string; detail: string | null; url: string | null }[];
+}
