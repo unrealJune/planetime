@@ -36,7 +36,14 @@ updates:
     groups:
       actions:
         patterns: ["*"]
+  - package-ecosystem: cargo
+    directory: /swim
+    schedule:
+      interval: daily
+    groups:
+      minor-and-patch:
+        update-types: [minor, patch]
   - package-ecosystem: docker
-    directory: /
+    directories: [/, /swim]
     schedule:
       interval: daily

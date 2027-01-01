@@ -94,6 +94,12 @@ spec:
             - name: OTEL_RESOURCE_ATTRIBUTES
               value: deployment.environment={{ $.Values.telemetry.environment }}
             {{- end }}
+            {{- if .Values.swim.enabled }}
+            - name: Swim__Url
+              value: http://{{ include "planetime.fullname" . }}-swim:8090
+            - name: Swim__Only
+              value: {{ .Values.swim.only | quote }}
+            {{- end }}
             {{- with .Values.existingSecret }}
             - name: Feeds__Sources__0__ApiKey
               valueFrom:
@@ -101,14 +107,6 @@ spec:
                   name: {{ . }}
                   key: adsb-lol-api-key
                   optional: true
-            - name: AeroApi__ApiKey
-              valueFrom:
-                secretKeyRef:
-                  name: {{ . }}
-                  key: aeroapi-api-key
-                  optional: true
-            - name: AeroApi__MonthlyBudgetUsd
-              value: {{ $.Values.aeroApi.monthlyBudget | quote }}
             - name: OTEL_EXPORTER_OTLP_HEADERS
               valueFrom:
                 secretKeyRef:

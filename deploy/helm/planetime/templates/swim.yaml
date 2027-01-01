@@ -1,0 +1,150 @@
+{{- if .Values.swim.enabled }}
+{{- $name := printf "%s-swim" (include "planetime.fullname" .) }}
+{{- $fake := int .Values.swim.fake }}
+{{- if and (not $fake) (not .Values.swim.existingSecret) }}
+{{- fail "swim.enabled needs swim.existingSecret with the subscriptions, or swim.fake for a made-up sky" }}
+{{- end }}
+{{- if and (not $fake) (or (not .Values.swim.library.url) (not .Values.swim.library.sha512)) }}
+{{- fail "swim.enabled needs swim.library.url and swim.library.sha512: see swim/README.md for Solace's library and its license" }}
+{{- end }}
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: {{ $name }}
+  labels:
+    app.kubernetes.io/name: {{ .Chart.Name }}-swim
+    app.kubernetes.io/instance: {{ .Release.Name }}
+    app.kubernetes.io/version: {{ .Chart.AppVersion | quote }}
+    app.kubernetes.io/managed-by: {{ .Release.Service }}
+spec:
+  # A queue gives each message to one reader, so two of these would each know half of the sky.
+  replicas: 1
+  strategy:
+    type: Recreate
+  selector:
+    matchLabels:
+      app.kubernetes.io/name: {{ .Chart.Name }}-swim
+      app.kubernetes.io/instance: {{ .Release.Name }}
+  template:
+    metadata:
+      labels:
+        app.kubernetes.io/name: {{ .Chart.Name }}-swim
+        app.kubernetes.io/instance: {{ .Release.Name }}
+    spec:
+      automountServiceAccountToken: false
+      {{- with .Values.imagePullSecrets }}
+      imagePullSecrets:
+        {{- toYaml . | nindent 8 }}
+      {{- end }}
+      securityContext:
+        {{- toYaml .Values.podSecurityContext | nindent 8 }}
+      {{- if not $fake }}
+      initContainers:
+        - name: library
+          image: {{ .Values.swim.library.image }}
+          securityContext:
+            {{- toYaml .Values.securityContext | nindent 12 }}
+          env:
+            - name: URL
+              value: {{ .Values.swim.library.url | quote }}
+            - name: SHA512
+              value: {{ .Values.swim.library.sha512 | quote }}
+          workingDir: /library
+          command: [sh, -ec]
+          args:
+            - |
+              case "$(uname -m)" in x86_64) arch=x64 ;; aarch64) arch=arm64 ;; *) echo "No library for $(uname -m)"; exit 1 ;; esac
+              wget -q -O package "$URL"
+              echo "$SHA512  package" | sha512sum -c
+              unzip -p package "runtimes/linux-$arch/native/libsolclient.so" > libsolclient.so.1
+              rm package
+          volumeMounts:
+            - name: library
+              mountPath: /library
+          resources:
+            limits:
+              memory: 64Mi
+      {{- end }}
+      containers:
+        - name: swim
+          image: "{{ .Values.swim.image.repository | default (printf "%s-swim" .Values.image.repository) }}:{{ .Values.swim.image.tag | default .Chart.AppVersion }}"
+          imagePullPolicy: {{ .Values.image.pullPolicy }}
+          securityContext:
+            {{- toYaml .Values.securityContext | nindent 12 }}
+          ports:
+            - name: http
+              containerPort: 8090
+          env:
+            {{- if $fake }}
+            - name: SWIM_FAKE
+              value: {{ $fake | quote }}
+            {{- else }}
+            - name: SWIM_SOLCLIENT
+              value: /library/libsolclient.so.1
+            {{- end }}
+            {{- with .Values.swim.blockedSecret }}
+            - name: SWIM_BLOCKED_FILE
+              value: /blocked/blocked.txt
+            {{- end }}
+          {{- if not $fake }}
+          envFrom:
+            - secretRef:
+                name: {{ .Values.swim.existingSecret }}
+          {{- end }}
+          volumeMounts:
+            - name: library
+              mountPath: /library
+              readOnly: true
+            {{- if .Values.swim.blockedSecret }}
+            - name: blocked
+              mountPath: /blocked
+              readOnly: true
+            {{- end }}
+          # Not /readyz, which fails while a feed is silent: an outage of theirs must not stop an upgrade of ours.
+          readinessProbe:
+            httpGet:
+              path: /healthz
+              port: http
+            periodSeconds: 10
+          livenessProbe:
+            httpGet:
+              path: /healthz
+              port: http
+            periodSeconds: 30
+          resources:
+            {{- toYaml .Values.swim.resources | nindent 12 }}
+      volumes:
+        - name: library
+          emptyDir:
+            sizeLimit: 64Mi
+        {{- with .Values.swim.blockedSecret }}
+        - name: blocked
+          secret:
+            secretName: {{ . }}
+        {{- end }}
+      {{- with .Values.nodeSelector }}
+      nodeSelector:
+        {{- toYaml . | nindent 8 }}
+      {{- end }}
+      {{- with .Values.tolerations }}
+      tolerations:
+        {{- toYaml . | nindent 8 }}
+      {{- end }}
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: {{ $name }}
+  labels:
+    app.kubernetes.io/name: {{ .Chart.Name }}-swim
+    app.kubernetes.io/instance: {{ .Release.Name }}
+spec:
+  type: ClusterIP
+  selector:
+    app.kubernetes.io/name: {{ .Chart.Name }}-swim
+    app.kubernetes.io/instance: {{ .Release.Name }}
+  ports:
+    - name: http
+      port: 8090
+      targetPort: http
+{{- end }}

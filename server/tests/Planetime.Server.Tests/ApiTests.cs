@@ -83,32 +83,6 @@ public sealed class ApiTests
     }
 
     [Fact]
-    public async Task A_filed_plan_wins_and_a_failing_one_changes_nothing()
-    {
-        using var app = new TestApp(settings: new() { ["AeroApi:ApiKey"] = "test-key-1234" });
-        app.Routes.Answer = _ => FakeNet.Json(RoutesTests.Delta2824);
-        app.Aero.Answer = _ => new HttpResponseMessage(HttpStatusCode.InternalServerError);
-        await Get(app, Cincinnati);
-        var body = await Get(app, "/api/v1/aircraft/a44cfd");
-        Assert.Equal(JsonValueKind.Null, body.GetProperty("plan").ValueKind);
-        Assert.Equal("likely", body.GetProperty("flight").GetProperty("routeConfidence").GetString());
-
-        app.Clock.Pass(TimeSpan.FromMinutes(31));
-        app.Aero.Answer = request => request.RequestUri!.AbsolutePath.EndsWith("/track", StringComparison.Ordinal)
-            ? FakeNet.Json("""{"positions":[{"altitude":10,"latitude":29,"longitude":-81.4,"timestamp":"2027-01-01T17:00:00Z"}]}""")
-            : FakeNet.Json("""{"flights":[{"fa_flight_id":"x","registration":"N3764D","cancelled":false,"status":"En Route / On Time","origin":{"code_icao":"KTPA"},"destination":{"code_icao":"KCVG"},"actual_off":"2027-01-01T17:00:00Z","actual_on":null,"filed_altitude":360}]}""");
-        await Get(app, Cincinnati);
-        body = await Get(app, "/api/v1/aircraft/a44cfd");
-        Assert.Equal(("TPA", "filed"), (body.GetProperty("flight").GetProperty("origin").GetProperty("iata").GetString(), body.GetProperty("flight").GetProperty("routeConfidence").GetString()));
-        Assert.Equal(36_000, body.GetProperty("plan").GetProperty("filedAltitude").GetInt32());
-        Assert.Equal(["source", "status", "departure", "arrival", "filedRoute", "filedAltitude", "codeshares"], Names(body.GetProperty("plan")));
-        // Their track from takeoff, then ours.
-        var trail = body.GetProperty("trail").EnumerateArray().ToList();
-        Assert.Equal((-81.4, -84.6012), (trail[0][0].GetDouble(), trail[^1][0].GetDouble()));
-        Assert.DoesNotContain("test-key-1234", app.Logs.Text);
-    }
-
-    [Fact]
     public async Task An_aircraft_not_seen_for_ten_minutes_is_gone()
     {
         using var app = new TestApp();

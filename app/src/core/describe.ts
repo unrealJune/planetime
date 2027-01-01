@@ -31,12 +31,6 @@ export function arrivalOf(d: Detail | null | undefined, now: number): string | n
   return at - now < 60_000 ? 'Landing now' : `Lands in ${duration(at - now)}`;
 }
 
-/** "B73", "Terminal 3 · B12". */
-export function gateOf(stop: Stop): string | null {
-  const parts = [stop.terminal && `Terminal ${stop.terminal}`, stop.gate && `Gate ${stop.gate}`];
-  return parts.filter(Boolean).join(' · ') || null;
-}
-
 /** The time that matters for a stop, and how far it is from the schedule. */
 export function timeOf(stop: Stop): { time: string; note: string | null; late: boolean } | null {
   const at = stop.actual ?? stop.estimated ?? stop.scheduled;

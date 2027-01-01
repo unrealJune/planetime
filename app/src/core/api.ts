@@ -92,9 +92,6 @@ export interface Stop {
   scheduled: number | null;
   estimated: number | null;
   actual: number | null;
-  terminal: string | null;
-  gate: string | null;
-  baggage?: string | null;
 }
 
 export interface Plan {
@@ -104,7 +101,6 @@ export interface Plan {
   arrival: Stop;
   filedRoute: string | null;
   filedAltitude: number | null;
-  codeshares: string[];
 }
 
 export interface Detail {

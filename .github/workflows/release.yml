@@ -1,5 +1,5 @@
-# Every push to main that passes CI becomes a release: a semver tag, a multi-arch image at
-# ghcr.io/<owner>/planetime:<version>, and the Helm chart at oci://ghcr.io/<owner>/charts/planetime
+# Every push to main that passes CI becomes a release: a semver tag, multi-arch images at
+# ghcr.io/<owner>/planetime:<version> and planetime-swim:<version>, and the Helm chart at oci://ghcr.io/<owner>/charts/planetime
 # with the same version. Deployments follow the version with Flux image automation.
 #
 # Version bump from Conventional Commit subjects since the last tag:
@@ -96,6 +96,22 @@ jobs:
             org.opencontainers.image.description=Live aircraft on your own map: the API behind the Planetime apps, and the web app
           cache-from: type=gha
           cache-to: type=gha,mode=max
+      - uses: docker/build-push-action@c3c9e263c25d99ce0380d002d59b67737d91b0dc # v7.4.0
+        with:
+          context: swim
+          platforms: linux/amd64,linux/arm64
+          push: true
+          tags: |
+            ghcr.io/${{ env.OWNER }}/planetime-swim:${{ env.VERSION }}
+            ghcr.io/${{ env.OWNER }}/planetime-swim:latest
+          labels: |
+            org.opencontainers.image.source=${{ github.server_url }}/${{ github.repository }}
+            org.opencontainers.image.version=${{ env.VERSION }}
+            org.opencontainers.image.revision=${{ github.sha }}
+            org.opencontainers.image.licenses=AGPL-3.0-only
+            org.opencontainers.image.description=Keeps the sky over the United States in memory, from the FAA's SWIM feeds, for Planetime
+          cache-from: type=gha,scope=swim
+          cache-to: type=gha,mode=max,scope=swim
       - name: Publish Helm chart
         run: |
           echo "${{ secrets.GITHUB_TOKEN }}" | helm registry login ghcr.io -u "${{ github.actor }}" --password-stdin

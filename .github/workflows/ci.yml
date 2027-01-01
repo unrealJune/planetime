@@ -22,6 +22,24 @@ jobs:
           install_args: dotnet
       - run: dotnet test --solution Planetime.slnx
 
+  swim:
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: swim
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - run: rustup toolchain install stable --profile minimal --component clippy,rustfmt && rustup default stable
+      - run: cargo fmt --check
+      - run: cargo clippy --all-targets --locked -- -D warnings
+      - run: cargo test --locked
+      # For reading, not for passing: these machines are shared, so the numbers move by a fifth from run to run.
+      - name: Benchmark
+        run: |
+          grep -m1 'model name' /proc/cpuinfo | tee -a "$GITHUB_STEP_SUMMARY"
+          cargo bench --locked --bench swim -- --warm-up-time 0.5 --measurement-time 1 | tee bench.log
+          { echo '```'; grep -E 'time:|thrpt:' bench.log; echo '```'; } >> "$GITHUB_STEP_SUMMARY"
+
   app:
     runs-on: ubuntu-latest
     defaults:
@@ -80,6 +98,10 @@ jobs:
                   --set "existingSecret=planetime-keys,telemetry.endpoint=https://otel.example.com")
           helm lint deploy/helm/planetime "${values[@]}"
           helm template planetime deploy/helm/planetime "${values[@]}" >/dev/null
+          swim=(--set "swim.enabled=true,swim.existingSecret=planetime-swim,swim.blockedSecret=planetime-blocked"
+                --set "swim.library.url=https://example.com/library,swim.library.sha512=00")
+          helm lint deploy/helm/planetime "${values[@]}" "${swim[@]}"
+          helm template planetime deploy/helm/planetime "${values[@]}" "${swim[@]}" >/dev/null
 
   secrets:
     runs-on: ubuntu-latest
@@ -105,11 +127,26 @@ jobs:
           push: false
           cache-from: type=gha
           cache-to: type=gha,mode=max
+      - uses: docker/build-push-action@c3c9e263c25d99ce0380d002d59b67737d91b0dc # v7.4.0
+        with:
+          context: swim
+          load: true
+          tags: planetime-swim
+          cache-from: type=gha,scope=swim
+          cache-to: type=gha,mode=max,scope=swim
+      - name: Look at the sky it makes
+        run: |
+          docker run -d --name swim --read-only --cap-drop ALL --memory 64m -e SWIM_FAKE=7000 -p 8090:8090 planetime-swim
+          sleep 30
+          curl -fsS localhost:8090/readyz
+          curl -fsS localhost:8090/v2/point/39/-95/250 | jq -e '.total > 100'
+          docker stats --no-stream --format 'With 7,000 flights: {{.MemUsage}}, {{.CPUPerc}} of a core' swim | tee -a "$GITHUB_STEP_SUMMARY"
+          docker image inspect planetime-swim --format 'Image: {{.Size}} bytes' | tee -a "$GITHUB_STEP_SUMMARY"
 
   # The one check that dependabot-merge.yml, and a branch rule, have to look at.
   test:
     if: always()
-    needs: [server, app, android, chart, secrets, docker]
+    needs: [server, swim, app, android, chart, secrets, docker]
     runs-on: ubuntu-latest
     steps:
       - env:

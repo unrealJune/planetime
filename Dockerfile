@@ -36,7 +36,7 @@ FROM mcr.microsoft.com/dotnet/aspnet:11.0 AS runtime
 WORKDIR /app
 COPY --from=publish /app/publish ./
 
-# Cached photos and logos and the AeroAPI ledger live under /data. Nothing else is written, so the root
+# Cached photos and logos live under /data. Nothing else is written, so the root
 # filesystem can be read-only; .NET's diagnostics socket is the one thing that would want /tmp.
 ENV ASPNETCORE_HTTP_PORTS=8000 \
     DOTNET_RUNNING_IN_CONTAINER=true \

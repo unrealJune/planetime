@@ -126,7 +126,7 @@ Everything airborne or moving in the box. `bbox` may cross the antimeridian (`we
   `glider` · `balloon` · `drone` · `vehicle` · `unknown`.
 - `altitude`, `speed`, `track`, `verticalRate`, `callsign`, `registration`, `typeCode` may be null.
 - At most 1,500 aircraft, highest first; `truncated` says more were left out.
-- `features.flightPlans` in `/info` says whether AeroAPI is configured. `refreshAfterMs` is
+- `features.flightPlans` in `/info` says whether the SWIM service is configured. `refreshAfterMs` is
   when new data can exist, at most 10 minutes. The client waits at least that long.
 
 ## `GET /api/v1/aircraft/{hex}`
@@ -185,36 +185,22 @@ One aircraft, for the sheet. 404 when it has not been seen for 10 minutes.
 - `flight` is null for an aircraft with no airline-style callsign. `origin` / `destination` are null when no
   route is known; both come together.
 - `routeConfidence`: `likely` (the aircraft is where that leg would put it) · `unconfirmed` · `filed`
-  (from AeroAPI). The app marks an unconfirmed route as such.
-- `trail`: `[lon, lat, altitude|null, at]`, oldest first. With AeroAPI it starts at takeoff (their track, then our
-  own positions after it); without, it is what this server has seen.
+  (from the plan). The app marks an unconfirmed route as such.
+- `trail`: `[lon, lat, altitude|null, at]`, oldest first. With the SWIM service it starts where that first saw the
+  flight; without, it is what this server has seen.
 - `progress` is null without a route. It is great-circle arithmetic, not a filed time.
-- `plan` comes from AeroAPI. It is null without a key, when AeroAPI doesn't know the flight, or when the month's
-  budget is spent. When it is there, its origin and destination win over the free route and
-  `routeConfidence` is `filed`:
+- `plan` comes from the SWIM service. It is null without one, and when nobody has filed a plan under that callsign.
+  When it is there, its origin and destination win over the free route and `routeConfidence` is `filed`. `status` is
+  `Scheduled`, `En route`, `Landed`, `Canceled` or null. Any of the times may be null:
 
 ```json
 {
-  "source": "FlightAware AeroAPI",
-  "status": "En Route / On Time",
-  "departure": {
-    "scheduled": 0,
-    "estimated": 0,
-    "actual": 0,
-    "terminal": "B",
-    "gate": "73"
-  },
-  "arrival": {
-    "scheduled": 0,
-    "estimated": 0,
-    "actual": null,
-    "terminal": "3",
-    "gate": "B12",
-    "baggage": "4"
-  },
+  "source": "SWIM",
+  "status": "En route",
+  "departure": { "scheduled": 0, "estimated": 0, "actual": 0 },
+  "arrival": { "scheduled": 0, "estimated": 0, "actual": null },
   "filedRoute": "…",
-  "filedAltitude": 36000,
-  "codeshares": ["AF2345"]
+  "filedAltitude": 36000
 }
 ```
 

@@ -255,11 +255,6 @@ function LegTile({ leg }: { leg: Leg }) {
           {leg.note}
         </Text>
       ) : null}
-      {leg.gate ? (
-        <Text style={{ typography: 'bodySmall' }} color={colors.onSurfaceVariant}>
-          {leg.gate}
-        </Text>
-      ) : null}
     </Column>
   );
 }
