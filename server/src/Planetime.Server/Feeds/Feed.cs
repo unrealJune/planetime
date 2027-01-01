@@ -25,6 +25,9 @@ public sealed class Feed(FeedOptions options, IHttpClientFactory clients, Aircra
 
     public string Name => options.Name;
     public int MaxRadiusNm => options.MaxRadiusNm;
+    public int? IntervalMs => options.IntervalMs;
+    public bool CoversEverything => options.Coverage is null;
+    public bool Covers(double lat, double lon) => options.Coverage?.Contains(lat, lon) ?? true;
     public Allowance Allowance => _quota.Current;
     public DateTimeOffset RetryAt => new(Interlocked.Read(ref _retryAt), TimeSpan.Zero);
     public bool Failing => clock.GetUtcNow() < RetryAt;
