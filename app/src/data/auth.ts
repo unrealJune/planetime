@@ -1,6 +1,7 @@
 import * as AuthSession from 'expo-auth-session';
 
 import type { ServerInfo } from '@/core/api';
+import { redeemCode, Refused, refreshTokens, revokeToken, type Tokens } from '@/core/oauth';
 
 import { askForCode, exclusively, type Grant, returned, vault } from './signInFlow';
 import { startSpan } from './telemetry';
@@ -47,26 +48,28 @@ function stored(
   serverUrl: string,
   issuer: string,
   clientId: string,
-  t: AuthSession.TokenResponse,
+  tokens: Tokens,
   oldRefresh: string | null = null
 ): Stored {
   return {
+    ...tokens,
     serverUrl,
     issuer,
     clientId,
-    accessToken: t.accessToken,
-    refreshToken: t.refreshToken ?? oldRefresh,
-    expiresAt: (t.issuedAt + (t.expiresIn ?? 300)) * 1000,
+    refreshToken: tokens.refreshToken ?? oldRefresh,
   };
 }
 
+/** Where the provider has something, exactly as it says it. */
+async function endpoint(issuer: string, kind: 'tokenEndpoint' | 'revocationEndpoint') {
+  const url = (await AuthSession.fetchDiscoveryAsync(issuer))[kind];
+  if (!url) throw new Error('The sign-in service is missing something Planetime needs.');
+  return url;
+}
+
 async function redeem(serverUrl: string, grant: Grant) {
-  const { issuer, clientId, code, codeVerifier, redirectUri } = grant;
-  const discovery = await AuthSession.fetchDiscoveryAsync(issuer);
-  const tokens = await AuthSession.exchangeCodeAsync(
-    { clientId, code, redirectUri, extraParams: { code_verifier: codeVerifier } },
-    discovery
-  );
+  const { issuer, clientId } = grant;
+  const tokens = await redeemCode(await endpoint(issuer, 'tokenEndpoint'), grant);
   await save(stored(serverUrl, issuer, clientId, tokens));
 }
 
@@ -105,8 +108,7 @@ export async function signOut() {
   if (!s?.refreshToken) return;
   // Best effort: signed out here either way.
   try {
-    const discovery = await AuthSession.fetchDiscoveryAsync(s.issuer);
-    await AuthSession.revokeAsync({ token: s.refreshToken, clientId: s.clientId }, discovery);
+    await revokeToken(await endpoint(s.issuer, 'revocationEndpoint'), s.clientId, s.refreshToken);
   } catch {}
 }
 
@@ -129,17 +131,14 @@ async function refresh(old: Stored): Promise<string> {
     await save(null);
     throw new SignedOut();
   }
-  const discovery = await AuthSession.fetchDiscoveryAsync(s.issuer);
+  const url = await endpoint(s.issuer, 'tokenEndpoint');
   try {
-    const tokens = await AuthSession.refreshAsync(
-      { clientId: s.clientId, refreshToken: s.refreshToken },
-      discovery
-    );
+    const tokens = await refreshTokens(url, s.clientId, s.refreshToken);
     await save(stored(s.serverUrl, s.issuer, s.clientId, tokens, s.refreshToken));
     return tokens.accessToken;
   } catch (error) {
     // The provider refused the token: that is a sign-out. No network is not.
-    if (error instanceof AuthSession.TokenError) {
+    if (error instanceof Refused) {
       await save(null);
       throw new SignedOut();
     }
