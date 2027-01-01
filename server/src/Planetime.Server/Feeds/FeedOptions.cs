@@ -1,9 +1,14 @@
+using Planetime.Server.Geo;
+
 namespace Planetime.Server.Feeds;
 
 /// <summary>The <c>Feeds</c> section.</summary>
 public sealed record FeedsOptions
 {
-    /// <summary>Where positions come from, tried in order: the next is asked when the one before fails or has used up its day.</summary>
+    /// <summary>
+    /// Where positions come from, tried in order: the next is asked when the one before fails, has used up its day or
+    /// does not cover the place.
+    /// </summary>
     public List<FeedOptions> Sources { get; init; } = [];
 
     /// <summary>Development only: serve the simulated sky. <c>true</c>, or a state to show: <c>slowed</c>, <c>exhausted</c>, <c>down</c>.</summary>
@@ -40,6 +45,12 @@ public sealed record FeedOptions
     public int RequestsPerDay { get; init; }
     public int MinIntervalMs { get; init; } = 1000;
     public int MaxRadiusNm { get; init; } = 250;
+
+    /// <summary>Time between two looks at the same sky, where it differs from <see cref="FeedsOptions.IntervalMs"/>.</summary>
+    public int? IntervalMs { get; init; }
+
+    /// <summary>The part of the world this source knows. Null is all of it.</summary>
+    public Area? Coverage { get; init; }
 
     public AttributionOptions Attribution { get; init; } = new();
 }

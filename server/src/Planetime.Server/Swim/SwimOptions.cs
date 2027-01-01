@@ -12,7 +12,10 @@ public sealed record SwimOptions
     /// <summary>Where the service answers, like <c>http://planetime-swim:8090</c>. Empty means there is none.</summary>
     public string Url { get; init; } = "";
 
-    /// <summary>Ask nobody else for positions and routes. Turned off, the other sources stand in when this one fails.</summary>
+    /// <summary>
+    /// Ask nobody else for positions and routes. Turned off, the other sources show the rest of the world, and stand in
+    /// when this one fails.
+    /// </summary>
     public bool Only { get; init; } = true;
 
     public bool Enabled => Url != "";
@@ -32,9 +35,11 @@ public sealed record SwimOptions
             HexPath = "hex/{hex}",
             MinIntervalMs = 0,
             MaxRadiusNm = 1000,
+            IntervalMs = Math.Min(feeds.IntervalMs, feeds.FastIntervalMs),
+            Coverage = SwimCoverage.Area,
             Attribution = new AttributionOptions { Text = "SWIM", Detail = "Flights over the United States, processed by this server", Url = "https://www.faa.gov/air_traffic/technology/swim" },
         };
-        return feeds with { Sources = Only ? [source] : [source, .. feeds.Sources], IntervalMs = Math.Min(feeds.IntervalMs, feeds.FastIntervalMs) };
+        return feeds with { Sources = Only ? [source] : [source, .. feeds.Sources] };
     }
 
     /// <summary>A filed plan says where a flight goes, so nobody has to be asked what it usually does.</summary>

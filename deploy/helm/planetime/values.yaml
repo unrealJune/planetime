@@ -38,7 +38,8 @@ telemetry:
 # see swim/README.md.
 swim:
   enabled: false
-  # Ask nobody else for positions and routes. With false, adsb.lol stands in when this fails.
+  # Ask nobody else for positions and routes. With false, adsb.lol shows the world outside the United States, and stands
+  # in when this fails.
   only: true
   # Any number of made-up flights instead of the real feeds, to try it out.
   fake: 0

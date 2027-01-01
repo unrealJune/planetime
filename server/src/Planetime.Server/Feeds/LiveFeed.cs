@@ -87,18 +87,31 @@ public sealed class LiveFeed
 
     private async Task<bool> AskAsync(LookupKind kind, string value)
     {
+        List<Feed> answered = [];
         foreach (var feed in _feeds.Where(feed => feed.CanLookUp(kind) && !feed.Failing && feed.Allowance is not { Limit: not null, Remaining: <= 0 }))
         {
             try
             {
-                _store.Apply(await feed.LookUpAsync(kind, value, CancellationToken.None), Now);
-                return true;
+                var found = await feed.LookUpAsync(kind, value, CancellationToken.None);
+                // Whoever covers a place and did not know this aircraft there may have left it out on purpose.
+                found.RemoveAll(aircraft => answered.Any(first => first.Covers(aircraft.Lat, aircraft.Lon)));
+                _store.Apply(found, Now);
+                answered.Add(feed);
+                if (found.Count > 0 || feed.CoversEverything) return true;
             }
             catch (FeedException) { }
         }
+        if (answered.Count > 0) return true;
         // Nobody answered, so the next person to ask should get a fresh try.
         _lookups.TryRemove((kind, value), out _);
         return false;
+    }
+
+    /// <summary>The sources that know a place. Where none does, the answer of any of them is as good.</summary>
+    private List<Feed> Covering(double lat, double lon)
+    {
+        var covering = _feeds.Where(feed => feed.Covers(lat, lon)).ToList();
+        return covering.Count > 0 ? covering : [.. _feeds];
     }
 
     /// <summary>Of the circles that cover the viewport: a fresh one, else one being fetched, else the newest, else a new one.</summary>
@@ -107,41 +120,45 @@ public sealed class LiveFeed
         var now = _clock.GetUtcNow();
         _regions.RemoveAll(region => region.Refresh is null && now - region.WantedAt > KeepRegion);
 
-        var wanted = Circle.For(view, _feeds.Max(feed => feed.MaxRadiusNm));
+        var feeds = Covering(view.CentreLat, view.CentreLon);
+        var wanted = Circle.For(view, feeds.Max(feed => feed.MaxRadiusNm));
         var covering = _regions
+            // Across a border somebody else has to be asked, even inside a circle that reaches over it.
+            .Where(region => region.Feeds[0] == feeds[0])
             .Where(region => region.Circle.Covers(view) || (!wanted.Covers(view) && region.Circle.StandsInFor(wanted)))
             .OrderBy(region => region.FetchedAt is not null && !IsDue(region) ? 0 : region.Refresh is not null ? 1 : 2)
             .ThenByDescending(region => region.FetchedAt ?? 0)
             .FirstOrDefault();
         if (covering is not null) return covering;
 
-        var added = new Region(wanted);
+        var added = new Region(wanted, feeds);
         _regions.Add(added);
         return added;
     }
 
     private bool IsDue(Region region)
     {
-        if (Pick() is not { } feed) return false;
-        return region.FetchedAt is not { } fetchedAt || Now >= fetchedAt + Pace.For(feed.Allowance, _options).Interval!.Value.TotalMilliseconds;
+        if (Pick(region) is not { } feed) return false;
+        return region.FetchedAt is not { } fetchedAt || Now >= fetchedAt + PaceOf(feed).Interval!.Value.TotalMilliseconds;
     }
 
-    /// <summary>The first source that works and has allowance left for polling.</summary>
-    private Feed? Pick(ICollection<Feed>? except = null) =>
-        _feeds.FirstOrDefault(feed => except?.Contains(feed) != true && !feed.Failing && Pace.For(feed.Allowance, _options).Interval is not null);
+    /// <summary>The first source for this place that works and has allowance left for polling.</summary>
+    private Feed? Pick(Region region, ICollection<Feed>? except = null) =>
+        region.Feeds.FirstOrDefault(feed => except?.Contains(feed) != true && !feed.Failing && PaceOf(feed).Interval is not null);
+
+    private Pace PaceOf(Feed feed) => Pace.For(feed.Allowance, feed.IntervalMs is { } own ? _options with { IntervalMs = own } : _options);
 
     private async Task RefreshAsync(Region region)
     {
         try
         {
             List<Feed> tried = [];
-            while (Pick(tried) is { } feed)
+            while (Pick(region, tried) is { } feed)
             {
                 tried.Add(feed);
                 try
                 {
-                    var circle = region.Circle with { RadiusNm = Math.Min(region.Circle.RadiusNm, feed.MaxRadiusNm) };
-                    var seen = await feed.AroundAsync(circle, CancellationToken.None);
+                    var seen = await AcrossBordersAsync(region, feed, await feed.AroundAsync(Fit(region.Circle, feed), CancellationToken.None));
                     var now = Now;
                     _store.Apply(seen, now);
                     (region.FetchedAt, region.Source) = (now, feed);
@@ -157,6 +174,27 @@ public sealed class LiveFeed
         }
     }
 
+    private static Circle Fit(Circle circle, Feed feed) => circle with { RadiusNm = Math.Min(circle.RadiusNm, feed.MaxRadiusNm) };
+
+    /// <summary>
+    /// Each place belongs to the first source that covers it. So what somebody further down the list says about the
+    /// other side of a border is replaced by what the source over there says, and nobody is shown twice, or shown
+    /// although that source left them out.
+    /// </summary>
+    private async Task<List<Aircraft>> AcrossBordersAsync(Region region, Feed feed, List<Aircraft> seen)
+    {
+        foreach (var neighbor in _feeds.TakeWhile(other => other != feed).Where(other => !region.Feeds.Contains(other) && !other.Failing))
+        {
+            try
+            {
+                var theirs = await neighbor.AroundAsync(Fit(region.Circle, neighbor), CancellationToken.None);
+                seen = [.. seen.Where(aircraft => !neighbor.Covers(aircraft.Lat, aircraft.Lon)), .. theirs.Where(aircraft => neighbor.Covers(aircraft.Lat, aircraft.Lon))];
+            }
+            catch (FeedException) { }
+        }
+        return seen;
+    }
+
     /// <summary>
     /// An aircraft missing from the newest answer has landed or left coverage, so it is not shown. Beyond the
     /// circle (a viewport too big for one), what other viewports brought in the last minute still counts.
@@ -170,12 +208,12 @@ public sealed class LiveFeed
 
     private FeedStatus Status(Region region)
     {
-        var working = Pick();
-        var feed = working ?? region.Source ?? _feeds[0];
+        var working = Pick(region);
+        var feed = working ?? region.Source ?? region.Feeds[0];
         var allowance = feed.Allowance;
         var state = working is null
-            ? _feeds.Any(candidate => candidate.Failing) ? "down" : "exhausted"
-            : Pace.For(allowance, _options).Slowed ? "slowed" : "live";
+            ? region.Feeds.Any(candidate => candidate.Failing) ? "down" : "exhausted"
+            : PaceOf(feed).Slowed ? "slowed" : "live";
         return new FeedStatus(
             state,
             region.Source?.Name ?? feed.Name,
@@ -187,24 +225,27 @@ public sealed class LiveFeed
     private long RefreshAfter(Region region)
     {
         TimeSpan wait;
-        if (Pick() is { } feed)
+        if (Pick(region) is { } feed)
         {
-            var due = (region.FetchedAt ?? Now) + (long)Pace.For(feed.Allowance, _options).Interval!.Value.TotalMilliseconds;
+            var due = (region.FetchedAt ?? Now) + (long)PaceOf(feed).Interval!.Value.TotalMilliseconds;
             wait = TimeSpan.FromMilliseconds(due - Now);
         }
         else
         {
             var now = _clock.GetUtcNow();
-            wait = _feeds.Min(candidate => candidate.Failing ? candidate.RetryAt : candidate.Allowance.ResetAt) - now;
+            wait = region.Feeds.Min(candidate => candidate.Failing ? candidate.RetryAt : candidate.Allowance.ResetAt) - now;
             // A phone that was told to wait until midnight would miss a key being added, or a restart.
             if (wait > LongestWait) wait = LongestWait;
         }
         return Math.Max(500, (long)wait.TotalMilliseconds);
     }
 
-    private sealed class Region(Circle circle)
+    private sealed class Region(Circle circle, List<Feed> feeds)
     {
         public Circle Circle { get; } = circle;
+
+        /// <summary>Those that know the middle of it, in order.</summary>
+        public List<Feed> Feeds { get; } = feeds;
         public DateTimeOffset WantedAt { get; set; }
         public Task? Refresh { get; set; }
         public long? FetchedAt { get; set; }

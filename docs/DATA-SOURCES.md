@@ -26,9 +26,12 @@ allowance runs low. Phones glide each aircraft along its track between updates.
 ## The FAA's SWIM
 
 On when `Swim:Url` names the service in [swim/](../swim/README.md). It then takes the place of adsb.lol and of the free
-routes, and adds filed routes and times. It covers the United States and the oceans around it, and nothing else.
-`Swim:Only=false` keeps adsb.lol for when the service fails. It doesn't add up the two: that would show what SWIM leaves
-out on purpose.
+routes, and adds filed routes and times. It covers the United States with Alaska, Hawaii, Puerto Rico and the sea around
+them, and nothing else: no other country gives its own away like this.
+
+`Swim:Only=false` keeps the other sources for the rest of the world, and for when the service fails. Each place belongs to
+one of them, and the line is in `server/src/Planetime.Server/Swim/SwimCoverage.cs`. They are never added up over the United
+States: that would show what SWIM leaves out on purpose.
 
 The FAA gives access free of charge to whoever signs its agreement. What matters most in it:
 

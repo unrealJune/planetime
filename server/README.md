@@ -57,7 +57,7 @@ Any setting works in `appsettings.json` or as an environment variable with `__` 
 | `DATA_DIR` | `/data` | |
 | `Feeds:Sources:0:ApiKey` | | An adsb.lol feeder key: 7,200 requests a day instead of 500 |
 | `Swim:Url` | | The service in [swim/](../swim/README.md), for positions, plans and times over the United States |
-| `Swim:Only` | `true` | Ask nobody else for positions and routes. With `false`, the sources above stand in when it fails |
+| `Swim:Only` | `true` | Ask nobody else for positions and routes. With `false`, the sources above show the rest of the world, and stand in when it fails |
 | `Map:TilesUrl`, `Map:MaxZoom`, `Map:Attribution` | OpenFreeMap, `14` | Any tiles in the OpenMapTiles schema |
 | `Photos:Enabled`, `Photos:CacheMegabytes` | `true`, `500` | |
 | `Logos:UrlTemplate` | kiwi.com | With `{iata}` or `{icao}`; empty turns logos off |
@@ -77,7 +77,7 @@ blocks the sign-in.
 
 ### A second source of positions
 
-Sources are tried in order: the next one answers when the one before fails or has used up its day. Only
+Sources are tried in order: the next one answers when the one before fails, has used up its day or does not cover the place. Only
 adsb.lol is on. [adsb.fi](https://github.com/adsbfi/opendata) needs nothing but configuration; its terms allow
 personal, non-commercial use only and one request a second:
 
