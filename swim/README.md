@@ -93,8 +93,25 @@ While nothing comes in, everything but the status answers 503: an old sky looks 
 | Find them and write the whole answer | 46 µs | |
 | A flight's plan and path | 0.15 µs | |
 
-With 7,000 flights at the real feed's pace the program takes **10 MB of memory and half a percent of one core**. Solace's
-library adds about 12 MB before it has any messages to hold.
+### With the real feeds
+
+On a small server, a few minutes after the start on the evening of 2027-01-01, with every service of the three products
+subscribed to:
+
+| | |
+| --- | --- |
+| Messages | 320 a second in three feeds, and 60 that are of no use here |
+| Traffic | 0.9 MB a second compressed, which is **some 80 GB a day**; 2.9 MB a second to read |
+| Memory | 23 MB, half of it Solace's library |
+| Processor | 3% of one core, most of it for what the benchmark leaves out: encryption and compression |
+| Could not be read | none of 83,000 messages |
+| Aircraft | 3,900, and plans for 7,300 flights |
+
+Around New York it had nearly every airline flight in the air that adsb.lol had, typically 2.3 km and 250 ft apart, from
+fixes that were 14 s old.
+
+To get by with less traffic, subscribe to nothing but flight data in SFDPS and TFMS, and TAIS and SMES in STDDS. SMES is
+what moves on the ground at large airports, and the first to go if that is still too much.
 
 How: the reader first finds every `<`, `>` and quote with SIMD (NEON, or AVX2 where there is one), and then visits only
 those. Nothing is allocated or copied while reading. Positions are kept as unit vectors, so that a search is three

@@ -107,7 +107,7 @@ fn all_but(path: &str) -> Result<Visible, String> {
 fn names(list: &str) -> impl Iterator<Item = Callsign> {
     list.lines()
         .filter_map(|line| line.split(['#', ',']).next())
-        .map(|name| Callsign::new(name.trim_matches('"').as_bytes()))
+        .map(|name| Callsign::new(name.trim_matches('"').as_bytes()).plain())
         .filter(Callsign::is_some)
 }
 
@@ -204,8 +204,8 @@ mod tests {
 
     #[test]
     fn reads_the_list_of_blocked_names() {
-        let list = "# July\nN123AB\n\"XOJ77\",private\n\n  n9 # old\n???\n";
-        assert_eq!(names(list).map(|name| name.as_str().to_string()).collect::<Vec<_>>(), ["N123AB", "XOJ77", "N9"]);
+        let list = "# July\nN123AB\n\"XOJ77\",private\n\n  n9 # old\n???\nC-FABC\n";
+        assert_eq!(names(list).map(|name| name.as_str().to_string()).collect::<Vec<_>>(), ["N123AB", "XOJ77", "N9", "CFABC"]);
     }
 
     #[test]

@@ -2,7 +2,8 @@
 
 use crate::news::{Sight, Status, Times, UNKNOWN};
 use crate::sky::{Aircraft, Plan, Point};
-use crate::text::Text;
+use crate::tail;
+use crate::text::{Registration, Text};
 
 /// JSON without a tree in between. Commas look after themselves.
 #[derive(Default)]
@@ -116,6 +117,15 @@ impl Json {
         }
     }
 
+    /// As it is painted on.
+    fn registration<const M: usize>(&mut self, name: &[u8; M], registration: &Registration) {
+        let Some(place) = tail::dash(registration) else { return self.plain(name, registration) };
+        let (before, after) = registration.bytes().split_at(place);
+        for part in [&name[..], before, b"-", after, b"\""] {
+            self.0.extend_from_slice(part);
+        }
+    }
+
     #[inline]
     fn known<const M: usize>(&mut self, name: &[u8; M], value: i32, places: usize) {
         if value != UNKNOWN {
@@ -143,7 +153,7 @@ impl Json {
 
         let fix = &aircraft.fix;
         self.plain(b",\"flight\":\"", &aircraft.callsign);
-        self.plain(b",\"r\":\"", &aircraft.registration);
+        self.registration(b",\"r\":\"", &aircraft.registration);
         self.plain(b",\"t\":\"", &aircraft.kind);
         if fix.ground {
             self.0.extend_from_slice(b",\"alt_baro\":\"ground\"");
@@ -193,7 +203,7 @@ impl Json {
         self.text(status);
         self.plain(b",\"origin\":\"", &plan.origin);
         self.plain(b",\"destination\":\"", &plan.destination);
-        self.plain(b",\"registration\":\"", &plan.registration);
+        self.registration(b",\"registration\":\"", &plan.registration);
         self.times("departure", &plan.departure);
         self.times("arrival", &plan.arrival);
         self.known(b",\"altitude\":", plan.altitude, 0);

@@ -100,6 +100,7 @@ pub enum Visible {
     /// Without the FAA's list of blocked aircraft, only flights under an airline's callsign are certainly public.
     #[default]
     Airlines,
+    /// Callsigns and registrations, the latter without dashes.
     AllBut(Set<Callsign>),
 }
 
@@ -114,7 +115,7 @@ impl Visible {
                 let known = tail::registration(address);
                 // Who cannot be told apart from a blocked aircraft is treated as one.
                 (callsign.is_some() || address != 0)
-                    && ![callsign, registration, known].iter().any(|name| name.is_some() && blocked.contains(name))
+                    && ![callsign, registration, known].iter().any(|name| name.is_some() && blocked.contains(&name.plain()))
             }
         }
     }
@@ -508,7 +509,11 @@ impl Sky {
         if let Some(address) = tail::address(&registration) {
             return self.by_address(address);
         }
-        self.planes.iter().find(|plane| plane.alive && plane.now.registration == registration).map(|plane| plane.now)
+        let registration = registration.plain();
+        self.planes
+            .iter()
+            .find(|plane| plane.alive && registration.is_some() && plane.now.registration.plain() == registration)
+            .map(|plane| plane.now)
     }
 
     /// Where it has been on this flight.
