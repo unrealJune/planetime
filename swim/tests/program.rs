@@ -99,12 +99,14 @@ fn listens_acknowledges_and_comes_back() {
         "session SESSION_VPN_NAME=FDPS",
         "session SESSION_COMPRESSION_LEVEL=1",
         "session SESSION_USERNAME=me",
+        "session SESSION_APPLICATION_DESCRIPTION=planetime-swim",
         "flow FLOW_BIND_NAME=me.FDPS.queue",
         "flow FLOW_BIND_ENTITY_ID=2",
         "flow FLOW_ACKMODE=2",
     ] {
         assert!(log.lines().any(|known| known == line), "{line}");
     }
+    assert!(log.lines().any(|line| line.starts_with("session SESSION_CLIENT_NAME=planetime-swim/SFDPS/")), "not this computer's name");
     assert_eq!(log.lines().filter(|line| line.starts_with("ack ")).count(), 4 * 32, "also what could not be read");
     assert_eq!(log.lines().filter(|line| *line == "flow destroyed").count(), 2);
     assert_eq!(log.lines().filter(|line| *line == "session destroyed").count(), 2);

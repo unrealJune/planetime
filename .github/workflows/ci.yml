@@ -142,6 +142,9 @@ jobs:
           curl -fsS localhost:8090/v2/point/39/-95/250 | jq -e '.total > 100'
           docker stats --no-stream --format 'With 7,000 flights: {{.MemUsage}}, {{.CPUPerc}} of a core' swim | tee -a "$GITHUB_STEP_SUMMARY"
           docker image inspect planetime-swim --format 'Image: {{.Size}} bytes' | tee -a "$GITHUB_STEP_SUMMARY"
+          # What Solace's library opens once it is there.
+          docker export swim | tar t > files
+          for need in libssl.so.3 libcrypto.so.3 libgcc_s.so.1 etc/ssl/certs/ca-certificates.crt; do grep -m1 "$need\$" files; done
 
   # The one check that dependabot-merge.yml, and a branch rule, have to look at.
   test:

@@ -29,9 +29,10 @@ Then `Swim__Url=http://localhost:8090` in the server's environment puts that mad
    agreement, and subscribe to SFDPS (en route and plans), STDDS (around airports) and TFMS (times). Each
    subscription gets a queue, a user and a password. The FAA switches off a subscription that nobody reads for
    60 days.
-2. **Solace's library.** The feeds come through a Solace broker, and its protocol is only in their C library. It is
-   free to use but [theirs](https://www.nuget.org/packages/SolaceSystems.Solclient.Messaging/10.30.1/license), so it
-   is not in the image. Read that license; the chart then fetches the library when the pod starts:
+2. **Solace's library.** The feeds come through a message broker made by Solace, and talking to it takes their C library.
+   That costs nothing, but each user has to accept
+   [their license](https://www.nuget.org/packages/SolaceSystems.Solclient.Messaging/10.30.1/license), so the library is
+   not in the image. Once you have, the chart fetches it when the pod starts:
 
    ```yaml
    swim:
@@ -43,7 +44,8 @@ Then `Swim__Url=http://localhost:8090` in the server's environment puts that mad
    ```
 
    Anywhere else, take `runtimes/linux-x64/native/libsolclient.so` (or `linux-arm64`) out of that package, which is a
-   ZIP file, and name it in `SWIM_SOLCLIENT`.
+   ZIP file, and name it in `SWIM_SOLCLIENT`. It tells the broker this computer's login and host name, and nothing can
+   change that, so run it in a container if they say who you are.
 3. **The list of blocked aircraft.** Owners can ask the FAA not to be shown, and its terms bind you to that. Without the
    list, only flights under an airline's callsign are shown. With it in `SWIM_BLOCKED_FILE`, everybody else is, too. A
    new one comes every month and has to be in use within five business days; replacing the file is enough.
@@ -61,6 +63,9 @@ Then `Swim__Url=http://localhost:8090` in the server's environment puts that mad
 | `SWIM_CERTIFICATES` | `/etc/ssl/certs` | Whom to trust |
 | `SWIM_LISTEN` | `127.0.0.1:8090` | In the image `0.0.0.0:8090`. There is no sign-in: keep it inside |
 | `SWIM_FAKE` | | That many made-up flights |
+
+Behind a network policy, this has to reach port 55443 of the FAA's broker and port 443 of nuget.org, and Planetime's
+server has to reach port 8090 of this.
 
 Run only one. A queue gives each message to a single reader, so two would each know half of the sky.
 
@@ -89,7 +94,7 @@ While nothing comes in, everything but the status answers 503: an old sky looks 
 | A flight's plan and path | 0.15 µs | |
 
 With 7,000 flights at the real feed's pace the program takes **10 MB of memory and half a percent of one core**. Solace's
-library comes on top of that and has not been measured.
+library adds about 12 MB before it has any messages to hold.
 
 How: the reader first finds every `<`, `>` and quote with SIMD (NEON, or AVX2 where there is one), and then visits only
 those. Nothing is allocated or copied while reading. Positions are kept as unit vectors, so that a search is three
