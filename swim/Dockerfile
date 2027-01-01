@@ -3,7 +3,7 @@
 # The SWIM service:  docker build -t planetime-swim swim
 #
 # Built on the machine's own platform and, where that is another one, across: compiling in an emulator takes minutes.
-FROM --platform=$BUILDPLATFORM rust:1.100-slim-trixie AS build
+FROM --platform=$BUILDPLATFORM rust:1.101-slim-trixie AS build
 ARG TARGETARCH
 WORKDIR /src
 RUN case "$TARGETARCH" in amd64) echo x86_64 x86-64 ;; arm64) echo aarch64 aarch64 ;; *) exit 1 ;; esac > /arch \
