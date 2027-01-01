@@ -1,4 +1,5 @@
-//! American registrations and their transponder addresses, which are two ways to write one number.
+//! Registrations. The American ones and their transponder addresses are two ways to write one number, and the others
+//! are painted on with a dash that the FAA leaves out.
 
 use crate::text::Registration;
 
@@ -75,6 +76,29 @@ pub fn address(registration: &Registration) -> Option<u32> {
     Some(FIRST + offset)
 }
 
+/// Where a dash follows two characters. The short names are in between: `B-`, `C-F`, `C-G`, `C-I` and so on.
+const PAIRS: &str = "3A 3B 3C 3D 3X 4K 4L 4O 4R 4X 5A 5B 5H 5N 5R 5T 5U 5V 5W 5X 5Y 6O 6V 6Y 7O 7P 7Q 7T 8P 8Q 8R 9A 9G 9H 9J 9K 9L 9M 9N \
+9Q 9U 9V 9Y A2 A3 A5 A6 A7 A8 AP C2 C5 C6 C9 CC CN CP CS CU CX D2 D4 D6 E3 E5 E7 EC EI EJ EK EP ER ES ET EW EX EY EZ H4 HA HB HC HH HK HP \
+HR HS HZ J2 J3 J5 J6 J7 J8 JU JY LN LV LX LY LZ OB OD OE OH OK OM OO OY P2 P4 PH PJ PK PP PR PS PT PU PZ RA RP S2 S5 S7 S9 SE SP SU SX T2 \
+T3 T7 TC TF TG TI TJ TL TN TR TS TT TU TY TZ UP UR V2 V3 V4 V5 V6 V7 V8 VH VN VP VQ VT XA XB XC XT XU XY XZ YA YI YJ YK YL YN YR YS YU Z3 \
+ZA ZK ZP ZS";
+
+/// How many characters come before the dash that belongs into this registration. `None` if it has one, or needs none:
+/// American, Japanese and Korean ones don't, and neither do military numbers.
+pub fn dash(registration: &Registration) -> Option<usize> {
+    let name = registration.bytes();
+    if name.len() < 4 || name.contains(&b'-') {
+        return None;
+    }
+    match name {
+        [b'A', b'9', b'C', ..] | [b'A', b'4', b'O', ..] => Some(3),
+        [b'B' | b'F' | b'G' | b'I' | b'M' | b'2', ..] => Some(1),
+        [b'C', b'F' | b'G' | b'I', ..] => Some(1),
+        [b'D', second, ..] if second.is_ascii_uppercase() => Some(1),
+        _ => PAIRS.as_bytes().chunks(3).any(|pair| pair[..2] == name[..2]).then_some(2),
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -89,6 +113,24 @@ mod tests {
         assert!(registration(0xADF7C8).is_none());
         for bad in ["N", "N0", "N012", "NABC", "N1I", "N123456", "N1234AB", "C-FABC"] {
             assert_eq!(address(&Registration::new(bad.as_bytes())), None, "{bad}");
+        }
+    }
+
+    #[test]
+    fn puts_dashes_where_they_are_painted() {
+        for painted in [
+            "C-FEJY", "C-GABC", "CC-BGA", "CN-RGA", "CS-TUB", "D-AIXA", "D2-TEV", "F-GSPA", "G-VIIA", "I-ADJQ", "B-2077", "B-HNR",
+            "M-ABCD", "2-ABCD", "XA-SSR", "EI-DEA", "PH-BHA", "9V-SKA", "A6-EDA", "A7-BAA", "A9C-FG", "4X-EDA", "VP-CXX", "ZK-NZE",
+            "HB-JNA", "TC-JJA",
+        ] {
+            let plain = Registration::new(painted.as_bytes()).plain();
+            assert_eq!(plain.as_str(), painted.replace('-', ""));
+            assert_eq!(dash(&plain), painted.find('-'), "{painted}");
+            assert_eq!(dash(&Registration::new(painted.as_bytes())), None);
+        }
+        // Painted on without one, or nothing that we know.
+        for name in ["N3764D", "N1", "JA873A", "HL7611", "YV1234", "058152", "168003", "UK67001", "QQ123", "C1", ""] {
+            assert_eq!(dash(&Registration::new(name.as_bytes())), None, "{name}");
         }
     }
 

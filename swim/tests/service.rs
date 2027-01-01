@@ -7,7 +7,7 @@ use planetime_swim::feeds;
 use planetime_swim::http::{self, Service};
 use planetime_swim::news::{Feed, Filing, Fix, Hear, Sight, Status, UNKNOWN};
 use planetime_swim::sky::{Sky, Visible};
-use planetime_swim::text::{Callsign, Code};
+use planetime_swim::text::{Callsign, Code, Registration};
 use serde_json::{Value, json};
 
 /// Callsign, status, origin, destination, actual departure, estimated arrival, route, restricted.
@@ -516,4 +516,28 @@ fn the_plan_of_today_is_not_the_one_of_tomorrow() {
     sky.filing(&runway);
     let plan = sky.plan(name).unwrap();
     assert_eq!((plan.departure.scheduled, plan.departure.actual, plan.arrival.estimated), (T - 3_600_000, T - 3_000_000, T + 9_000_000));
+}
+
+#[test]
+fn registrations_are_written_as_they_are_painted_on() {
+    let foreign = |registration: &[u8]| {
+        let mut sight = sight(Feed::EnRoute, 1, "ACA1", 0xC0_1234, T, 3_900_000, -8_400_000);
+        sight.registration = Registration::new(registration);
+        sight
+    };
+    let service = Service::new(sky());
+    // Something has to come in before it answers at all.
+    service.hear(Fake::new(1, T).filed(0, T).as_bytes(), T);
+    service.sky().sight(&foreign(b"CFEJY"));
+    for name in ["C-FEJY", "CFEJY", "c-fejy"] {
+        assert_eq!(ask(&service, &format!("/v2/registration/{name}"))["ac"][0]["r"], "C-FEJY", "{name}");
+    }
+    assert!(ask(&service, "/v2/registration/-")["ac"].as_array().unwrap().is_empty());
+
+    // And however it is written, a blocked one is blocked.
+    for written in [&b"CFEJY"[..], b"C-FEJY"] {
+        let mut sky = Sky::new(Visible::AllBut([Callsign::new(b"CFEJY")].into_iter().collect()));
+        sky.sight(&foreign(written));
+        assert_eq!(sky.aircraft(), 0);
+    }
 }

@@ -46,6 +46,15 @@ impl<const N: usize> Text<N> {
         if self.is_some() { self } else { other }
     }
 
+    /// Without dashes: the FAA writes CFABC for what is painted on as C-FABC.
+    pub fn plain(&self) -> Self {
+        let mut text = [0; N];
+        for (to, &from) in text.iter_mut().zip(self.bytes().iter().filter(|&&byte| byte != b'-')) {
+            *to = from;
+        }
+        Self(text)
+    }
+
     /// Both are known and they are not the same.
     #[inline]
     pub fn contradicts(&self, other: &Self) -> bool {
