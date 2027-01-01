@@ -1,0 +1,42 @@
+[package]
+name = "planetime-swim"
+version = "0.0.0"
+edition = "2024"
+license = "AGPL-3.0-only"
+publish = false
+description = "Live US flights from the FAA's SWIM feeds, for Planetime's server"
+
+[lib]
+bench = false
+
+[[bin]]
+name = "planetime-swim"
+path = "src/main.rs"
+bench = false
+
+[dependencies]
+http-body-util = "0.1.5"
+hyper = { version = "1.13.1", features = ["http1", "server"] }
+hyper-util = { version = "0.1.23", features = ["tokio"] }
+libloading = "0.9.1"
+memchr = "2.8.4"
+tokio = { version = "1.55.1", features = ["rt", "net", "time", "signal", "macros"] }
+
+[dev-dependencies]
+criterion = "0.8.2"
+quick-xml = "0.43.0"
+serde_json = "1.0.158"
+
+[profile.release]
+lto = "fat"
+codegen-units = 1
+panic = "abort"
+
+[profile.bench]
+inherits = "release"
+debug = true
+
+
+[[bench]]
+name = "swim"
+harness = false

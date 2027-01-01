@@ -1,0 +1,45 @@
+{
+  "ac": [
+    {
+      "alt_baro": 36000,
+      "baro_rate": 0,
+      "flight": "AAL1",
+      "gs": 439,
+      "hex": "a00001",
+      "lat": 35.19082,
+      "lon": -75.02509,
+      "r": "N1",
+      "seen_pos": 12.0,
+      "t": "CRJ9",
+      "track": 204.6
+    },
+    {
+      "alt_baro": 36000,
+      "baro_rate": 0,
+      "flight": "ASA1",
+      "gs": 435,
+      "hex": "a00062",
+      "lat": 45.87455,
+      "lon": -112.39935,
+      "r": "N1DW",
+      "seen_pos": 12.0,
+      "t": "B38M",
+      "track": 102.9
+    },
+    {
+      "alt_baro": 36000,
+      "baro_rate": 0,
+      "flight": "DAL1",
+      "gs": 442,
+      "hex": "a000c3",
+      "lat": 39.73598,
+      "lon": -88.32821,
+      "r": "N1HT",
+      "seen_pos": 12.0,
+      "t": "CRJ9",
+      "track": 265.3
+    }
+  ],
+  "now": 1893553445678,
+  "total": 3
+}

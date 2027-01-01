@@ -1,0 +1,34 @@
+{
+  "plan": {
+    "altitude": 36000,
+    "arrival": {
+      "estimated": 1893558516627,
+      "scheduled": 1893558516627
+    },
+    "departure": {
+      "actual": 1893549557354,
+      "estimated": 1893549557354,
+      "scheduled": 1893549557354
+    },
+    "destination": "KMIA",
+    "origin": "KBOS",
+    "registration": "N1",
+    "route": "KBOS..ABCDE..FGHIJ.J85.KLMNO..PQRST.STAR2.KMIA/0130",
+    "status": "en-route",
+    "updated": 1893553445178
+  },
+  "trail": [
+    [
+      1893553397,
+      35.2574,
+      -74.9878,
+      36000
+    ],
+    [
+      1893553433,
+      35.19082,
+      -75.02509,
+      36000
+    ]
+  ]
+}
