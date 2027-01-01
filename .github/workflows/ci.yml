@@ -145,6 +145,22 @@ jobs:
           # What Solace's library opens once it is there.
           docker export swim | tar t > files
           for need in libssl.so.3 libcrypto.so.3 libgcc_s.so.1 etc/ssl/certs/ca-certificates.crt; do grep -m1 "$need\$" files; done
+      - name: Fetch a library as the chart does
+        run: |
+          # The chart's own script and image, with a stand-in for Solace's package.
+          helm template x deploy/helm/planetime --show-only templates/swim.yaml --set image.repository=x,auth.mode=none \
+            --set swim.enabled=true,swim.existingSecret=x,swim.library.url=x,swim.library.sha512=x > swim.yaml
+          script="$(yq 'select(.kind == "Deployment") | .spec.template.spec.initContainers[0].args[0]' swim.yaml)"
+          image="$(yq 'select(.kind == "Deployment") | .spec.template.spec.initContainers[0].image' swim.yaml)"
+          mkdir -p package/runtimes/linux-x64/native served library && chmod 777 library
+          echo stand-in > package/runtimes/linux-x64/native/libsolclient.so
+          (cd package && zip -qr ../served/package.zip runtimes)
+          python3 -m http.server 8099 -d served & sleep 1
+          docker run --rm --network host --read-only --cap-drop ALL --user 1000:1000 -v "$PWD/library:/library" -w /library \
+            -e URL=http://localhost:8099/package.zip -e SHA512="$(sha512sum served/package.zip | cut -d' ' -f1)" "$image" sh -ec "$script"
+          grep -x stand-in library/libsolclient.so.1
+          # Busybox knows few ciphers. Where the real one comes from has to offer one of them.
+          docker run --rm "$image" wget -q -O /dev/null https://api.nuget.org/v3/index.json
 
   # The one check that dependabot-merge.yml, and a branch rule, have to look at.
   test:

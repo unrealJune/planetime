@@ -49,8 +49,8 @@ swim:
   existingSecret: ""
   # A Secret whose blocked.txt is the FAA's list of blocked aircraft. Without it only airline flights are shown.
   blockedSecret: ""
-  # Solace's library, which their license doesn't let us put into the image. Fetched when the pod starts. Filling this
-  # in accepts that license; swim/README.md has the address and the checksum.
+  # Solace's library, under their own license and so not in the image. Fetched when the pod starts. Filling this in
+  # accepts that license; swim/README.md has the address and the checksum.
   library:
     image: busybox:1.37
     url: ""
