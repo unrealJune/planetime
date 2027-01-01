@@ -201,6 +201,8 @@ impl<'a> Connection<'a> {
             "No context",
         )?;
 
+        // The broker throws out the older of two with the same name.
+        let name = format!("planetime-swim/{}/{:x}{:x}", subscription.name, now(), std::process::id());
         let properties = PropertyList::new(&[
             ("SESSION_HOST", &subscription.url),
             ("SESSION_VPN_NAME", &subscription.vpn),
@@ -209,6 +211,10 @@ impl<'a> Connection<'a> {
             // The FAA turns away who does not compress.
             ("SESSION_COMPRESSION_LEVEL", "1"),
             ("SESSION_SSL_TRUST_STORE_DIR", certificates),
+            // Left alone, both would say on which computer this runs. Its login and host name go out in any case: in a
+            // container they say nothing about anybody.
+            ("SESSION_CLIENT_NAME", &name),
+            ("SESSION_APPLICATION_DESCRIPTION", "planetime-swim"),
             ("SESSION_RECONNECT_RETRIES", "20"),
             ("SESSION_RECONNECT_RETRY_WAIT_MS", "3000"),
         ])?;
