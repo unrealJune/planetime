@@ -1,0 +1,33 @@
+{
+  "aircraft": 3,
+  "broken": 0,
+  "feeds": {
+    "sfdps": {
+      "bytes": 32246,
+      "last": 1893553433678,
+      "messages": 7
+    },
+    "smes": {
+      "bytes": 0,
+      "last": 0,
+      "messages": 0
+    },
+    "tais": {
+      "bytes": 0,
+      "last": 0,
+      "messages": 0
+    },
+    "tfms": {
+      "bytes": 9745,
+      "last": 1893553445178,
+      "messages": 1
+    }
+  },
+  "flights": 3,
+  "moves": 12,
+  "now": 1893553445678,
+  "refused": 0,
+  "sights": 18,
+  "unknown": 0,
+  "withheld": 0
+}

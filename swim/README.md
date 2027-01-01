@@ -1,0 +1,108 @@
+# SWIM for Planetime
+
+Keeps every flight over the United States in memory, from the FAA's own feeds, and answers Planetime's server
+about them. With it nobody else has to be asked for positions or routes, and there is no daily limit.
+
+```
+FAA SWIM (Solace) --XML--> this, in Rust --JSON--> Planetime's server --> the apps
+```
+
+- **What it knows.** Position, altitude, speed, type and registration; the filed route, origin and destination;
+  scheduled, estimated and actual times; where a flight has been. No gates: no feed has them.
+- **Where.** The United States and the oceans its controllers look after. Elsewhere the sky is empty.
+- **How fresh.** En route every flight is reported about every 12 seconds, near airports more often. That is the
+  feed's pace. Being quick here doesn't make it fresher, it makes it cheap to run.
+
+## Try it without an account
+
+```sh
+cd swim
+SWIM_FAKE=7000 cargo run --release
+curl "localhost:8090/v2/point/39/-95/250"
+```
+
+Then `Swim__Url=http://localhost:8090` in the server's environment puts that made-up sky on the map.
+
+## Set it up
+
+1. **An account.** Sign up at the [SWIFT Portal](https://portal.swim.faa.gov), read and accept the FAA's
+   agreement, and subscribe to SFDPS (en route and plans), STDDS (around airports) and TFMS (times). Each
+   subscription gets a queue, a user and a password. The FAA switches off a subscription that nobody reads for
+   60 days.
+2. **Solace's library.** The feeds come through a Solace broker, and its protocol is only in their C library. It is
+   free to use but [theirs](https://www.nuget.org/packages/SolaceSystems.Solclient.Messaging/10.30.1/license), so it
+   is not in the image. Read that license; the chart then fetches the library when the pod starts:
+
+   ```yaml
+   swim:
+     enabled: true
+     existingSecret: planetime-swim
+     library:
+       url: https://api.nuget.org/v3-flatcontainer/solacesystems.solclient.messaging/10.30.1/solacesystems.solclient.messaging.10.30.1.nupkg
+       sha512: b8543ffed7e9ee831bcd9965ee5359b5247ef8aed76f55a86de4aee07416dd00fc786d249e94c9b9be411f5acd5feafd00f676aeae99dc7ea0c51ee37e003b8d
+   ```
+
+   Anywhere else, take `runtimes/linux-x64/native/libsolclient.so` (or `linux-arm64`) out of that package, which is a
+   ZIP file, and name it in `SWIM_SOLCLIENT`.
+3. **The list of blocked aircraft.** Owners can ask the FAA not to be shown, and its terms bind you to that. Without the
+   list, only flights under an airline's callsign are shown. With it in `SWIM_BLOCKED_FILE`, everybody else is, too. A
+   new one comes every month and has to be in use within five business days; replacing the file is enough.
+
+## Settings
+
+| Variable | Default | |
+| --- | --- | --- |
+| `SWIM_USER`, `SWIM_PASSWORD` | | For all subscriptions |
+| `SWIM_SFDPS_QUEUE`, `SWIM_STDDS_QUEUE`, `SWIM_TFMS_QUEUE` | | Each one set is listened to |
+| `SWIM_<feed>_USER`, `_PASSWORD`, `_URL`, `_VPN` | the FAA's | Where one subscription differs |
+| `SWIM_<feed>_FLOWS` | `2` | How many messages may be on their way at once, in portions; 1 to 32 |
+| `SWIM_BLOCKED_FILE` | | One name to a line, or the first of several separated by commas |
+| `SWIM_SOLCLIENT` | `libsolclient.so.1` | Solace's library |
+| `SWIM_CERTIFICATES` | `/etc/ssl/certs` | Whom to trust |
+| `SWIM_LISTEN` | `127.0.0.1:8090` | In the image `0.0.0.0:8090`. There is no sign-in: keep it inside |
+| `SWIM_FAKE` | | That many made-up flights |
+
+Run only one. A queue gives each message to a single reader, so two would each know half of the sky.
+
+## What it answers
+
+| Path | |
+| --- | --- |
+| `/v2/point/{lat}/{lon}/{nautical miles}` | In readsb's JSON; up to 1,000 |
+| `/v2/callsign/{x}`, `/v2/registration/{x}`, `/v2/hex/{x}` | The same |
+| `/v1/flight/{callsign}` | Plan and path: `tests/answers/flight.json` |
+| `/v1/status` | Only counts. Planetime's server passes them on to telemetry |
+| `/healthz`, `/readyz` | Whether it runs, and whether anything came in during the last two minutes |
+
+While nothing comes in, everything but the status answers 503: an old sky looks just like a quiet one.
+
+## Speed
+
+`cargo bench`, on one core of an Apple M5 Pro. CI prints the same for x86.
+
+| | Time | |
+| --- | --- | --- |
+| Read one message with 50 flights (SFDPS) | 26.3 µs | 4.0 GiB/s; quick-xml needs 107 µs only to walk through it |
+| Read it and update the sky | 27.0 µs | 1.9 million positions a second |
+| Find the 1,163 of 7,000 aircraft within 250 nm | 5.0 µs | |
+| Find them and write the whole answer | 46 µs | |
+| A flight's plan and path | 0.15 µs | |
+
+With 7,000 flights at the real feed's pace the program takes **10 MB of memory and half a percent of one core**. Solace's
+library comes on top of that and has not been measured.
+
+How: the reader first finds every `<`, `>` and quote with SIMD (NEON, or AVX2 where there is one), and then visits only
+those. Nothing is allocated or copied while reading. Positions are kept as unit vectors, so that a search is three
+multiplications for each aircraft and no trigonometry.
+
+## Work on it
+
+```sh
+cargo fmt --check && cargo clippy --all-targets -- -D warnings && cargo test
+```
+
+- `tests/answers` is what this and Planetime's server have agreed on, and the tests of both read it. After a change,
+  write it anew with `WRITE_ANSWERS=1 cargo test answers`, and run the server's tests.
+- `tests/stand_in.c` stands in for Solace's library. The messages in `src/fake.rs` are made up from the formats' public
+  descriptions. Nothing here is a recording of the real feeds.
+- Names, positions and passwords never go into a log line.
