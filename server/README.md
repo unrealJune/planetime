@@ -56,8 +56,8 @@ Any setting works in `appsettings.json` or as an environment variable with `__` 
 | `Server:Contact` | | Added to the User-Agent sent to data sources. Nothing is sent unless it is set |
 | `DATA_DIR` | `/data` | |
 | `Feeds:Sources:0:ApiKey` | | An adsb.lol feeder key: 7,200 requests a day instead of 500 |
-| `AeroApi:ApiKey` | | Turns on flight plans, gates and tracks from takeoff |
-| `AeroApi:MonthlyBudgetUsd` | `5` | Spending stops here each calendar month (UTC) |
+| `Swim:Url` | | The service in [swim/](../swim/README.md), for positions, plans and times over the United States |
+| `Swim:Only` | `true` | Ask nobody else for positions and routes. With `false`, the sources above stand in when it fails |
 | `Map:TilesUrl`, `Map:MaxZoom`, `Map:Attribution` | OpenFreeMap, `14` | Any tiles in the OpenMapTiles schema |
 | `Photos:Enabled`, `Photos:CacheMegabytes` | `true`, `500` | |
 | `Logos:UrlTemplate` | kiwi.com | With `{iata}` or `{icao}`; empty turns logos off |
@@ -104,12 +104,6 @@ personal, non-commercial use only and one request a second:
 `RequestsPerDay: 0` means no daily limit. As environment variables that is `Feeds__Sources__1__Name=adsb.fi` and
 so on; the first source then stays as it is.
 
-### AeroAPI
-
-It is asked only when somebody opens a flight: $0.005 for the plan, kept for 5 minutes, and $0.012 once per
-flight for its track. The ledger in `DATA_DIR/aeroapi/ledger.json` counts before each request and stops at the
-budget. If that file can't be read or written, nothing is spent. Nothing FlightAware says is written to disk.
-
 ## Telemetry
 
 Off until `OTEL_EXPORTER_OTLP_ENDPOINT` names a collector. Then the server sends its own traces, metrics and
@@ -127,9 +121,10 @@ logs there and passes the apps' on from `POST /api/v1/telemetry/{traces|logs}`.
 | `planetime.feed.requests` | Requests for positions, by source, kind and outcome |
 | `planetime.feed.age` | How old the sky was that somebody was shown, by state of the feed |
 | `planetime.feed.allowance`, `planetime.feed.allowance.limit` | What is left of the source's day, and the whole of it |
-| `planetime.aeroapi.requests` | By kind and outcome; `budget` and `pace` are the ones that were not sent |
-| `planetime.aeroapi.spend`, `planetime.aeroapi.budget` | This month, in USD |
-| `planetime.cache.lookups` | Hits and misses for routes, photos and plans |
+| `planetime.swim.messages`, `planetime.swim.bytes` | What came from each of the FAA's feeds |
+| `planetime.swim.age` | Seconds since each of them last said something: the one to watch |
+| `planetime.swim.aircraft`, `planetime.swim.broken` | Aircraft it knows of, and messages it couldn't read |
+| `planetime.cache.lookups` | Hits and misses for routes and photos |
 | `planetime.telemetry.relayed` | The apps' telemetry, by signal and outcome |
 
 ## The web app

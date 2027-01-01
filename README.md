@@ -8,7 +8,8 @@ and what it looks like.
 - **Native on both phones.** SwiftUI and Liquid Glass on iOS, Jetpack Compose and Material 3 Expressive on
   Android, from one Expo project. There is a web app as well.
 - **Free data.** Live positions come from [adsb.lol](https://www.adsb.lol/), routes and airports from open data,
-  photos from Wikimedia Commons. With a FlightAware AeroAPI key it adds gates, delays and filed routes.
+  photos from Wikimedia Commons. In the United States it can take the FAA's own feeds instead, with filed routes and
+  times and without a daily limit.
 - **Your server.** One small ASP.NET Core container does the asking, so a whole household shares one daily
   allowance and no key is ever inside an app.
 - **Your sign-in.** Any OpenID Connect provider, such as authentik. The apps and the web use the same public
@@ -68,6 +69,7 @@ connect to devices nearby; that is this.
 | [docs/API.md](docs/API.md) | The contract between the server and the apps |
 | [docs/DATA-SOURCES.md](docs/DATA-SOURCES.md) | Where everything comes from, its terms and its limits |
 | [docs/TELEMETRY.md](docs/TELEMETRY.md) | What is measured, what never is, and where it goes |
+| [swim/README.md](swim/README.md) | The FAA's feeds: what they need and how fast they are read |
 | [AGENTS.md](AGENTS.md) | How to work on it |
 
 For looking at the sky, not for navigation: positions are late, incomplete and sometimes wrong.

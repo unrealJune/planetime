@@ -129,8 +129,6 @@ describe('words and figures', () => {
       scheduled: T,
       estimated: T + 18 * 60_000,
       actual: null,
-      terminal: null,
-      gate: null,
     };
     expect(timeOf(stop)).toMatchObject({ note: '18 min late', late: true });
     expect(timeOf({ ...stop, actual: T - 6 * 60_000 })).toMatchObject({

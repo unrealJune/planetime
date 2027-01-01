@@ -263,9 +263,6 @@ function Content({
                       {leg.note}
                     </Text>
                   ) : null}
-                  {leg.gate ? (
-                    <Text modifiers={[font({ textStyle: 'footnote' }), secondary]}>{leg.gate}</Text>
-                  ) : null}
                 </VStack>
               ))}
             </HStack>

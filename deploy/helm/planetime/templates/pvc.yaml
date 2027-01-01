@@ -5,9 +5,6 @@ metadata:
   name: {{ include "planetime.fullname" . }}
   labels:
     {{- include "planetime.labels" . | nindent 4 }}
-  annotations:
-    # It holds the count of what AeroAPI has cost this month. An uninstall must not reset that.
-    helm.sh/resource-policy: keep
 spec:
   accessModes:
     - {{ .Values.persistence.accessMode }}

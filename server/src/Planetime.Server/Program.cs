@@ -5,11 +5,11 @@ using System.Text.Json;
 using System.Threading.RateLimiting;
 using Microsoft.AspNetCore.HttpOverrides;
 using Planetime.Server;
-using Planetime.Server.Aero;
 using Planetime.Server.Auth;
 using Planetime.Server.Endpoints;
 using Planetime.Server.Feeds;
 using Planetime.Server.Feeds.Replay;
+using Planetime.Server.Swim;
 using Planetime.Server.Flights;
 using Planetime.Server.Logos;
 using Planetime.Server.Map;
@@ -23,8 +23,8 @@ var config = builder.Configuration;
 
 var server = ServerOptions.Load(config);
 var auth = AuthOptions.Load(config);
-var feeds = config.GetSection("Feeds").Get<FeedsOptions>() ?? new FeedsOptions();
-var aero = config.GetSection("AeroApi").Get<AeroOptions>() ?? new AeroOptions();
+var swim = config.GetSection("Swim").Get<SwimOptions>() ?? new SwimOptions();
+var feeds = swim.Lead(config.GetSection("Feeds").Get<FeedsOptions>() ?? new FeedsOptions());
 var telemetry = TelemetryOptions.Load(config);
 var replay = ReplayModes.Parse(config["PLANETIME_REPLAY"] is { Length: > 0 } wanted ? wanted : feeds.Replay);
 if (replay != ReplayMode.Off && !builder.Environment.IsDevelopment())
@@ -35,8 +35,8 @@ if (replay != ReplayMode.Off && !builder.Environment.IsDevelopment())
 builder.Services.AddSingleton(TimeProvider.System);
 builder.Services.AddSingleton(server);
 builder.Services.AddSingleton(feeds);
-builder.Services.AddSingleton(aero);
-builder.Services.AddSingleton(config.GetSection("Routes").Get<RoutesOptions>() ?? new RoutesOptions());
+builder.Services.AddSingleton(swim);
+builder.Services.AddSingleton(swim.Lead(config.GetSection("Routes").Get<RoutesOptions>() ?? new RoutesOptions()));
 builder.Services.AddSingleton(config.GetSection("Photos").Get<PhotosOptions>() ?? new PhotosOptions());
 builder.Services.AddSingleton(config.GetSection("Logos").Get<LogosOptions>() ?? new LogosOptions());
 builder.Services.AddSingleton(config.GetSection("Map").Get<MapOptions>() ?? new MapOptions());
@@ -64,8 +64,8 @@ IHttpClientBuilder AddSource(string name, TimeSpan timeout, int maxMegabytes, bo
     .RemoveAllLoggers();
 
 var feedClient = AddSource(Feed.ClientName, TimeSpan.FromSeconds(15), 20);
+AddSource(SwimClient.ClientName, TimeSpan.FromSeconds(3), 5);
 AddSource(Routes.ClientName, TimeSpan.FromSeconds(8), 1);
-AddSource(AeroApi.ClientName, TimeSpan.FromSeconds(15), 10);
 AddSource(Commons.ClientName, TimeSpan.FromSeconds(20), 10, redirects: true);
 AddSource(AirlineLogos.ClientName, TimeSpan.FromSeconds(10), 1);
 AddSource(TelemetryRelay.ClientName, TimeSpan.FromSeconds(5), 1);
@@ -93,9 +93,7 @@ if (replay != ReplayMode.Off)
 }
 
 builder.Services.AddSingleton<Routes>();
-builder.Services.AddSingleton<AeroLedger>();
-builder.Services.AddSingleton<AeroApi>();
-builder.Services.AddSingleton<FlightPlans>();
+builder.Services.AddSingleton<SwimClient>();
 builder.Services.AddSingleton<FlightDetails>();
 builder.Services.AddSingleton<Search>();
 builder.Services.AddSingleton<Commons>();
@@ -186,7 +184,7 @@ if (auth.Mode == AuthMode.None)
 if (replay != ReplayMode.Off) app.Logger.LogWarning("Serving a simulated sky over Cincinnati ({Mode}). No position source is asked.", replay);
 app.Logger.LogInformation(
     "Planetime {Version}: positions from {Sources}, flight plans {Plans}",
-    ServerOptions.Version, string.Join(", ", feeds.Sources.Where(source => source.Enabled).Select(source => source.Name)), aero.Enabled ? "on" : "off");
+    ServerOptions.Version, string.Join(", ", feeds.Sources.Where(source => source.Enabled).Select(source => source.Name)), swim.Enabled ? "on" : "off");
 app.Logger.LogInformation("Data is in {DataDir}", server.DataDir);
 
 app.Run();

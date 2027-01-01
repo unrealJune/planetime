@@ -1,5 +1,5 @@
 import type { Aircraft, Detail } from '@/core/api';
-import { gateOf, timeOf } from '@/core/describe';
+import { timeOf } from '@/core/describe';
 import { distance, type Units, verticalRate } from '@/core/units';
 
 export interface Row {
@@ -29,7 +29,6 @@ export interface Leg {
   time: string;
   note: string | null;
   late: boolean;
-  gate: string | null;
 }
 
 /** Departure and arrival from the filed plan. */
@@ -42,7 +41,7 @@ export function legsOf(d: Detail | null): Leg[] {
     ] as const
   ).flatMap(([title, stop]) => {
     const time = timeOf(stop);
-    return time ? [{ title, ...time, gate: gateOf(stop) }] : [];
+    return time ? [{ title, ...time }] : [];
   });
 }
 

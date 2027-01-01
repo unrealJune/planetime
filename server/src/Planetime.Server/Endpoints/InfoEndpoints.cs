@@ -1,8 +1,8 @@
-using Planetime.Server.Aero;
 using Planetime.Server.Auth;
 using Planetime.Server.Feeds;
 using Planetime.Server.Logos;
 using Planetime.Server.Photos;
+using Planetime.Server.Swim;
 using Planetime.Server.Telemetry;
 
 namespace Planetime.Server.Endpoints;
@@ -40,7 +40,7 @@ public sealed class Readiness(ServerOptions server)
     }
 }
 
-public sealed class ServerInfo(ServerOptions server, AuthOptions auth, FeedsOptions feeds, AeroOptions aero, AirlineLogos logos, AircraftPhotos photos, TelemetryOptions telemetry)
+public sealed class ServerInfo(ServerOptions server, AuthOptions auth, FeedsOptions feeds, AirlineLogos logos, AircraftPhotos photos, SwimOptions swim, TelemetryOptions telemetry)
 {
     public object Describe(HttpRequest request)
     {
@@ -58,7 +58,7 @@ public sealed class ServerInfo(ServerOptions server, AuthOptions auth, FeedsOpti
                 scopes = signsIn ? auth.Scopes : [],
             },
             map = new { darkStyleUrl = $"{url}/map/style/dark.json", lightStyleUrl = $"{url}/map/style/light.json" },
-            features = new { photos = photos.Enabled, logos = logos.Enabled, flightPlans = aero.Enabled, telemetry = telemetry.Enabled },
+            features = new { photos = photos.Enabled, logos = logos.Enabled, flightPlans = swim.Enabled, telemetry = telemetry.Enabled },
             attribution = Attribution(),
         };
     }
@@ -79,7 +79,6 @@ public sealed class ServerInfo(ServerOptions server, AuthOptions auth, FeedsOpti
     private IEnumerable<object> Attribution()
     {
         foreach (var source in feeds.Sources.Where(source => source.Enabled && source.Attribution.Text != "")) yield return Entry(source.Attribution.Text, source.Attribution.Detail, source.Attribution.Url);
-        if (aero.Enabled) yield return Entry("FlightAware", "Flight plans, gates and times", "https://www.flightaware.com/");
         yield return Entry("Virtual Radar Server", "Routes and airlines, CC0", "https://github.com/vradarserver/standing-data");
         yield return Entry("OurAirports", "Airports and runways, public domain", "https://ourairports.com/data/");
         yield return Entry("OpenStreetMap", "Map data, ODbL 1.0", "https://www.openstreetmap.org/copyright");

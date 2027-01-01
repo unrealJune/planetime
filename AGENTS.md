@@ -13,6 +13,7 @@ app/                    Expo: iPhone, iPad, Android and the web
   src/{sky,flight,search,options,welcome}/   One folder per screen, one file per platform
   modules/              Native views that Expo UI lacks
 server/                 ASP.NET Core on .NET 11: the API, the map's files, the web app
+swim/                   Rust: the FAA's feeds, read and kept in memory for the server
 tools/map/              Makes the map styles, the aircraft sprites and the icon
 deploy/                 Docker Compose and the Helm chart. deploy/local is yours and ignored
 ```
@@ -26,7 +27,7 @@ deploy/                 Docker Compose and the Helm chart. deploy/local is yours
   budgets and the telemetry collector's address stay on the server.
 - **adsb.lol allows 500 requests a day for everyone behind one address.** Work against the simulated sky
   (`PLANETIME_REPLAY=1`). Never add a request that isn't caused by somebody looking.
-- **AeroAPI costs money.** Every request goes through the ledger, which counts before it asks.
+- **Blocked aircraft stay hidden**, under every name they go by. The tests for this in `swim/` are a gate, too.
 - **Telemetry never holds a position, a map tile, a call sign, an aircraft's address, search text or a
   person.** The tests for this are a gate.
 - **Native controls, not copies of them.** A screen is `Name.ios.tsx` in SwiftUI, `Name.android.tsx` in Compose
@@ -38,6 +39,7 @@ deploy/                 Docker Compose and the Helm chart. deploy/local is yours
 ```sh
 cd app && bun run format:check && bun run lint && bun run typecheck && bun run test && bun run web:export
 cd server && dotnet test --solution Planetime.slnx
+cd swim && cargo fmt --check && cargo clippy --all-targets -- -D warnings && cargo test
 helm lint deploy/helm/planetime --set image.repository=x,auth.mode=none
 sh tools/check-private.sh
 ```

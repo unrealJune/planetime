@@ -6,6 +6,7 @@ using OpenTelemetry.Logs;
 using OpenTelemetry.Metrics;
 using OpenTelemetry.Resources;
 using OpenTelemetry.Trace;
+using Planetime.Server.Swim;
 
 namespace Planetime.Server.Telemetry;
 
@@ -30,6 +31,7 @@ public static class TelemetrySetup
         Sdk.SetDefaultTextMapPropagator(new TraceContextPropagator());
 
         builder.Services.AddHostedService<Gauges>();
+        builder.Services.AddHostedService<SwimWatch>();
         builder.Services.AddOpenTelemetry()
             .ConfigureResource(resource => resource.AddAttributes([new("service.version", ServerOptions.Version)]))
             .WithTracing(traces => traces

@@ -34,18 +34,40 @@ telemetry:
   endpoint: ""
   environment: production
 
-aeroApi:
-  # In USD a calendar month. Counts only when the secret below holds a key.
-  monthlyBudget: 5
+# The sky over the United States from the FAA's own feeds, and filed flight plans. Needs an account with the FAA:
+# see swim/README.md.
+swim:
+  enabled: false
+  # Ask nobody else for positions and routes. With false, adsb.lol stands in when this fails.
+  only: true
+  # Any number of made-up flights instead of the real feeds, to try it out.
+  fake: 0
+  image:
+    repository: "" # <image.repository>-swim when empty
+    tag: ""
+  # A Secret with the SWIM_* variables from swim/README.md: SWIM_USER, SWIM_PASSWORD, SWIM_SFDPS_QUEUE and so on.
+  existingSecret: ""
+  # A Secret whose blocked.txt is the FAA's list of blocked aircraft. Without it only airline flights are shown.
+  blockedSecret: ""
+  # Solace's library, which their license doesn't let us put into the image. Fetched when the pod starts. Filling this
+  # in accepts that license; swim/README.md has the address and the checksum.
+  library:
+    image: busybox:1.37
+    url: ""
+    sha512: ""
+  resources:
+    requests:
+      cpu: 10m
+      memory: 32Mi
+    limits:
+      memory: 128Mi
 
 # A Secret with any of these keys, all of them optional:
 #   adsb-lol-api-key   a feeder's key: 7,200 requests a day instead of 500
-#   aeroapi-api-key    turns on flight plans, gates and delays
 #   otlp-headers       name=value,name=value, sent to the collector
 existingSecret: ""
 
-# Cached photos and logos, and what AeroAPI has cost this month. Losing it costs a few downloads and, with
-# AeroAPI on, the count of what was spent: keep it then.
+# Cached photos and logos. Losing it costs a few downloads.
 persistence:
   enabled: true
   existingClaim: ""

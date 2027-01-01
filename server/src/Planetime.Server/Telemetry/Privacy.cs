@@ -19,7 +19,7 @@ public static class Privacy
         "planetime.client", "planetime.source", "planetime.kind", "planetime.outcome", "planetime.state", "planetime.age_ms",
         "planetime.count", "planetime.cache", "planetime.result", "planetime.signal",
         // What our own log lines name.
-        "Method", "Route", "Status", "Milliseconds", "Seconds", "Source", "Count", "Remaining", "Reason", "What", "Spent", "Budget",
+        "Method", "Route", "Status", "Milliseconds", "Seconds", "Source", "Count", "Remaining", "Reason", "What",
         "Version", "Sources", "Plans", "Mode", "Signal",
     ];
 

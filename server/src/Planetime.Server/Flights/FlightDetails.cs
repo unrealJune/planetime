@@ -1,9 +1,9 @@
 using System.Collections.Concurrent;
-using Planetime.Server.Aero;
 using Planetime.Server.Feeds;
 using Planetime.Server.Geo;
 using Planetime.Server.Logos;
 using Planetime.Server.Reference;
+using Planetime.Server.Swim;
 
 namespace Planetime.Server.Flights;
 
@@ -22,7 +22,7 @@ public sealed record Progress(double Fraction, int FlownNm, int RemainingNm, lon
 
 /// <summary>Puts everything known about one aircraft together for its sheet.</summary>
 public sealed class FlightDetails(
-    AircraftStore store, LiveFeed feed, Routes routes, FlightPlans plans, Airlines airlines, Airports airports, AircraftTypes types,
+    AircraftStore store, LiveFeed feed, Routes routes, SwimClient swim, Airlines airlines, Airports airports, AircraftTypes types,
     Countries countries, AirlineLogos logos, TimeProvider clock)
 {
     private static readonly TimeSpan Visible = TimeSpan.FromMinutes(10);
@@ -50,7 +50,7 @@ public sealed class FlightDetails(
         if (named is var (airline, number))
         {
             var route = SoonAsync(routes.FindAsync(airline.Icao + aircraft.Callsign![3..], cancel), cancel);
-            filed = await SoonAsync(plans.FindAsync(aircraft.Callsign!, aircraft, cancel), cancel);
+            filed = await SoonAsync(swim.FindAsync(aircraft.Callsign!, cancel), cancel);
             var (leg, confidence) = Settle(aircraft, await route, filed);
             flight = new Flight(number, aircraft.Callsign!, new Airline(airline.Icao, airline.Iata, airline.Name, logos.UrlFor(airline)), leg?.Origin, leg?.Destination, confidence);
         }
@@ -93,7 +93,7 @@ public sealed class FlightDetails(
         return (leg, likely ? "likely" : "unconfirmed");
     }
 
-    /// <summary>FlightAware's track from takeoff, then what was seen here after it ends.</summary>
+    /// <summary>Where the service saw it since takeoff, then what was seen here after that ends.</summary>
     private static IReadOnlyList<TrailPoint> Trail(Sighting seen, FiledFlight? filed)
     {
         if (filed is not { Track: [.., var last] }) return seen.Trail;

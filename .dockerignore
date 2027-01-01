@@ -3,6 +3,7 @@
 **/.env.*
 .private-terms
 deploy
+swim
 
 **/node_modules
 **/bin

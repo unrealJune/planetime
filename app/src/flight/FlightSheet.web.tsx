@@ -188,7 +188,6 @@ function Body({
               <span className="micro">{leg.title}</span>
               <strong>{leg.time}</strong>
               {leg.note ? <p className={leg.late ? 'late' : 'on-time'}>{leg.note}</p> : null}
-              {leg.gate ? <p>{leg.gate}</p> : null}
             </div>
           ))}
         </div>

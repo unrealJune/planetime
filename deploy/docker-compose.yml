@@ -13,5 +13,19 @@ services:
     cap_drop: [ALL]
     security_opt: ["no-new-privileges:true"]
     restart: unless-stopped
+  # Only with `--profile swim`. Put Solace's library into deploy/local/library; see swim/README.md.
+  swim:
+    profiles: [swim]
+    build: ../swim
+    image: planetime-swim
+    env_file: ../.env
+    environment:
+      SWIM_SOLCLIENT: /library/libsolclient.so.1
+    volumes: ["./local/library:/library:ro"]
+    read_only: true
+    cap_drop: [ALL]
+    security_opt: ["no-new-privileges:true"]
+    mem_limit: 128m
+    restart: unless-stopped
 volumes:
   data:

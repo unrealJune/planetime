@@ -216,9 +216,9 @@ public sealed class TestApp : IDisposable
     public FakeClock Clock { get; } = new();
     public FakeNet Feed { get; } = new();
     public FakeNet Routes { get; } = new();
-    public FakeNet Aero { get; } = new();
     public FakeNet Commons { get; } = new();
     public FakeNet Logos { get; } = new();
+    public FakeNet Swim { get; } = new();
     public FakeIdentityProvider IdentityProvider { get; } = new();
     public LogLines Logs { get; } = new();
     public string DataDir { get; }
@@ -272,7 +272,7 @@ public sealed class TestApp : IDisposable
                 // Only the console: telemetry has a provider of its own here.
                 foreach (var console in all.Where(service => service.ImplementationType == typeof(ConsoleLoggerProvider)).ToList()) all.Remove(console);
                 all.AddSingleton<ILoggerProvider>(Logs);
-                foreach (var (name, net) in new[] { ("feed", Feed), ("routes", Routes), ("aeroapi", Aero), ("commons", Commons), ("logos", Logos) })
+                foreach (var (name, net) in new[] { ("feed", Feed), ("routes", Routes), ("commons", Commons), ("logos", Logos), ("swim", Swim) })
                 {
                     if (!fakeNet || (name == "feed" && values.ContainsKey("PLANETIME_REPLAY"))) continue;
                     all.AddHttpClient(name).ConfigurePrimaryHttpMessageHandler(() => net);
