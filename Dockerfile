@@ -5,7 +5,7 @@
 # Both are built on the machine's own platform, whatever the image is for: what they make is the same
 # everywhere, and only the last stage differs.
 
-FROM --platform=$BUILDPLATFORM oven/bun:1.3.14 AS bun
+FROM --platform=$BUILDPLATFORM oven/bun:1.5.0 AS bun
 
 FROM --platform=$BUILDPLATFORM node:24-slim AS web
 COPY --from=bun /usr/local/bin/bun /usr/local/bin/bun
