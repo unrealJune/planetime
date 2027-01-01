@@ -7,7 +7,7 @@
 
 FROM --platform=$BUILDPLATFORM oven/bun:1.3.14 AS bun
 
-FROM --platform=$BUILDPLATFORM node:24-slim AS web
+FROM --platform=$BUILDPLATFORM node:26-slim AS web
 COPY --from=bun /usr/local/bin/bun /usr/local/bin/bun
 ENV CI=1 EXPO_NO_TELEMETRY=1
 WORKDIR /src/app
