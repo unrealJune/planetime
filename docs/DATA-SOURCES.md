@@ -27,7 +27,9 @@ allowance runs low. Phones glide each aircraft along its track between updates.
 
 On when `Swim:Url` names the service in [swim/](../swim/README.md). It then takes the place of adsb.lol and of the free
 routes, and adds filed routes and times. It covers the United States with Alaska, Hawaii, Puerto Rico and the sea around
-them, and nothing else: no other country gives its own away like this.
+them, and nothing else. Europe's counterpart,
+[EUROCONTROL's B2B services](https://www.eurocontrol.int/service/network-manager-business-business-b2b-web-services), is
+for airlines, airports and the like.
 
 `Swim:Only=false` keeps the other sources for the rest of the world, and for when the service fails. Each place belongs to
 one of them, and the line is in `server/src/Planetime.Server/Swim/SwimCoverage.cs`. They are never added up over the United
