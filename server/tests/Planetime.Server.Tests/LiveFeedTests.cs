@@ -109,7 +109,8 @@ public sealed class LiveFeedTests
         }
         await Task.Delay(200, Cancel);
         Assert.Equal(29, rig.Net.Asked.Count);
-        Assert.Equal(rig.Net.Urls[0], rig.Net.Urls[24]);
+        // The oldest five. They set out together, so which of them goes first is chance.
+        Assert.Equal(rig.Net.Urls.Take(5).Order(), rig.Net.Urls.Skip(24).Order());
     }
 
     [Fact]
