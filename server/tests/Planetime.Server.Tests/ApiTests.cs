@@ -46,7 +46,7 @@ public sealed class ApiTests
         app.Routes.Answer = _ => FakeNet.Csv(RoutesTests.Delta);
         await Get(app, Cincinnati);
         var body = await Get(app, "/api/v1/aircraft/a44cfd");
-        Assert.Equal(["now", "refreshAfterMs", "feed", "aircraft", "flight", "airframe", "trail", "progress", "plan"], Names(body));
+        Assert.Equal(["now", "refreshAfterMs", "feed", "aircraft", "flight", "airframe", "trail", "usual", "progress", "plan"], Names(body));
 
         var flight = body.GetProperty("flight");
         Assert.Equal("""{"icao":"DAL","iata":"DL","name":"Delta Air Lines","logoUrl":"/api/v1/airlines/DAL/logo"}""", flight.GetProperty("airline").GetRawText());

@@ -49,6 +49,19 @@ feed. It works in Development only.
 - How busy each place was and who was flying there is in `DATA_DIR/world.json.gz`, so that a restart doesn't begin with
   nothing. It doesn't say where anybody looked.
 
+## How it learns
+
+`Ways/` keeps how airline flights usually get from one airport to another, so that a flight can be drawn and guessed without
+asking anybody. [What is kept and what isn't](../docs/DATA-SOURCES.md#usual-ways) is a rule, not a detail.
+
+- `Learner` takes flights that are over from the store every minute, and asks the SWIM service every 4 minutes who has landed
+  there. A flight over the border is put together from both sides.
+- `Flown` reads one: between which airports it was, and whether it is an example for others. Who circled, turned back or was
+  seen for less than a quarter isn't.
+- `KnownWays` puts flights on the same way together, and finds the way that an aircraft is on. Two flights make a way.
+- `WaysFile` writes all of it to `DATA_DIR/ways.gz` every hour and when the server stops. With 40,000 pairs of airports that
+  is 6 MB, and 25 MB in memory. It never grows beyond 120,000 lines.
+
 ## Configuration
 
 Any setting works in `appsettings.json` or as an environment variable with `__` for each level, for example
@@ -74,6 +87,7 @@ Any setting works in `appsettings.json` or as an environment variable with `__` 
 | `Map:TilesUrl`, `Map:MaxZoom`, `Map:Attribution` | OpenFreeMap, `14` | Any tiles in the OpenMapTiles schema |
 | `Photos:Enabled`, `Photos:CacheMegabytes` | `true`, `500` | |
 | `Liveries:Enabled`, `Liveries:CacheMegabytes` | `true`, `200` | Drawings of single aircraft from everylivery.com |
+| `Routes:Learn` | `true` | Write down which ways airline flights take, and use them |
 | `OpenSky:Enabled` | `false` | Where a flight was before this server saw it, from OpenSky. Read [who may use it](../docs/DATA-SOURCES.md#the-opensky-network) first |
 | `Logos:UrlTemplate` | kiwi.com | With `{iata}` or `{icao}`; empty turns logos off |
 | `Web:ConnectTo:0` … | | Further origins the web app may connect to; see below |

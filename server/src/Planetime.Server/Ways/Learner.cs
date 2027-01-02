@@ -185,6 +185,7 @@ public sealed class Learner(
         [.. Tiles.Over(new Bbox(-180, -85, 180, 85), feed.MaxRadiusNm).Where(tile => Spots(Tiles.SquareOf(tile)).Any(spot => feed.Covers(spot.Lat, spot.Lon)))];
 
     private static IEnumerable<(double Lat, double Lon)> Spots(Bbox box) =>
-        from row in Enumerable.Range(0, 21) from column in Enumerable.Range(0, 21)
+        from row in Enumerable.Range(0, 21)
+        from column in Enumerable.Range(0, 21)
         select (box.South + (box.North - box.South) * row / 20, Sphere.WrapLongitude(box.West + box.Width * column / 20));
 }
