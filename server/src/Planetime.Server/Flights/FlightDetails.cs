@@ -23,11 +23,14 @@ public sealed record Progress(double Fraction, int FlownNm, int RemainingNm, lon
 /// <summary>Puts everything known about one aircraft together for its sheet.</summary>
 public sealed class FlightDetails(
     AircraftStore store, LiveFeed feed, Routes routes, SwimClient swim, Airlines airlines, Airports airports, AircraftTypes types,
-    Countries countries, AirlineLogos logos, TimeProvider clock)
+    Countries countries, AirlineLogos logos, OpenSky past, TimeProvider clock)
 {
     private static readonly TimeSpan Visible = TimeSpan.FromMinutes(10);
     // What is not here by then arrives with the next refresh; the sheet should not wait for it.
     private static readonly TimeSpan Patience = TimeSpan.FromSeconds(2.5);
+
+    /// <summary>When to ask again while the way it has come is being looked up.</summary>
+    private const long PastSoonMs = 1500;
 
     private readonly ConcurrentDictionary<(string Hex, string Callsign), SettledLeg> _settled = new();
 
@@ -55,7 +58,8 @@ public sealed class FlightDetails(
             flight = new Flight(number, aircraft.Callsign!, new Airline(airline.Icao, airline.Iata, airline.Name, logos.UrlFor(airline)), leg?.Origin, leg?.Destination, confidence);
         }
 
-        return new AircraftDetail(Now, view.RefreshAfterMs, view.Feed, aircraft, flight, Describe(aircraft), Trail(seen, filed), Measure(aircraft, flight), filed?.Plan);
+        var refreshAfter = filed is null && past.Ask(seen) ? Math.Min(view.RefreshAfterMs, PastSoonMs) : view.RefreshAfterMs;
+        return new AircraftDetail(Now, refreshAfter, view.Feed, aircraft, flight, Describe(aircraft), Trail(seen, filed), Measure(aircraft, flight), filed?.Plan);
     }
 
     public Airframe Describe(Aircraft aircraft)
@@ -93,11 +97,15 @@ public sealed class FlightDetails(
         return (leg, likely ? "likely" : "unconfirmed");
     }
 
-    /// <summary>Where the service saw it since takeoff, then what was seen here after that ends.</summary>
+    /// <summary>
+    /// Where the service saw it since takeoff, and what is known here from before and after. The service starts over when it is
+    /// restarted, so it can have missed the beginning.
+    /// </summary>
     private static IReadOnlyList<TrailPoint> Trail(Sighting seen, FiledFlight? filed)
     {
-        if (filed is not { Track: [.., var last] }) return seen.Trail;
-        return [.. filed.Track, .. seen.Trail.Where(point => point.At > last.At)];
+        if (filed is null or { Track.Count: 0 }) return seen.Trail;
+        var (first, last, tookOff) = (filed.Track[0], filed.Track[^1], filed.Plan.Departure.Actual ?? 0);
+        return [.. seen.Trail.Where(point => point.At >= tookOff && point.At < first.At), .. filed.Track, .. seen.Trail.Where(point => point.At > last.At)];
     }
 
     private Progress? Measure(Aircraft aircraft, Flight? flight)

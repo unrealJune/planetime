@@ -276,6 +276,36 @@ public sealed class WorldTests : IAsyncDisposable
         Assert.Empty(Memory(new FeedRig(swim, world)).Load().Reports);
     }
 
+    [Fact]
+    public void A_restart_keeps_the_ways_they_came_and_who_is_over_an_ocean()
+    {
+        var rig = Rig();
+        WorldMemory memory = new(new ServerOptions { DataDir = _dir }, rig.Sources, rig.Borders, NullLogger<WorldMemory>.Instance);
+        void See(AircraftStore store, string hex, double lon, double lat = 45) => store.Apply([new Aircraft
+        {
+            Hex = hex, Callsign = "DLH1", Shape = "jet", Lat = lat, Lon = lon, Altitude = 36_000, Speed = 480, Track = 90, PositionAt = rig.Clock.Ms,
+        }], rig.Clock.Ms);
+
+        See(rig.Store, "3c0001", -60);
+        rig.Clock.Pass(TimeSpan.FromHours(2));
+        See(rig.Store, "3c0002", 8);
+        rig.Clock.Pass(TimeSpan.FromMinutes(6));
+        See(rig.Store, "3c0002", 9);
+        rig.Store.Complete("3c0002", "DLH1", []);
+        memory.Save(new Dictionary<string, int>(), rig.Store.Recent());
+
+        AircraftStore after = new(rig.Clock, new Estimates(rig.Borders));
+        after.Restore(memory.Load().Reports);
+        Assert.Null(after.Find("3c0001"));
+        var found = after.Find("3c0002")!;
+        Assert.Equal((2, 8, true), (found.Trail.Count, found.Trail[0].Lon, found.PastAsked));
+        Assert.Equal(rig.Store.Find("3c0002")!.Trail, found.Trail);
+
+        rig.Clock.Pass(TimeSpan.FromHours(3));
+        See(after, "3c0001", -10, 50);
+        Assert.Equal([-60, -10], after.Find("3c0001")!.Trail.Select(point => point.Lon));
+    }
+
     [Theory]
     [InlineData("nonsense")]
     [InlineData("")]

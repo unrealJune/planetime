@@ -74,6 +74,7 @@ Any setting works in `appsettings.json` or as an environment variable with `__` 
 | `Map:TilesUrl`, `Map:MaxZoom`, `Map:Attribution` | OpenFreeMap, `14` | Any tiles in the OpenMapTiles schema |
 | `Photos:Enabled`, `Photos:CacheMegabytes` | `true`, `500` | |
 | `Liveries:Enabled`, `Liveries:CacheMegabytes` | `true`, `200` | Drawings of single aircraft from everylivery.com |
+| `OpenSky:Enabled` | `false` | Where a flight was before this server saw it, from OpenSky. Read [who may use it](../docs/DATA-SOURCES.md#the-opensky-network) first |
 | `Logos:UrlTemplate` | kiwi.com | With `{iata}` or `{icao}`; empty turns logos off |
 | `Web:ConnectTo:0` … | | Further origins the web app may connect to; see below |
 | `OTEL_EXPORTER_OTLP_ENDPOINT` and the other `OTEL_*` | | See [Telemetry](#telemetry) |

@@ -40,6 +40,7 @@ builder.Services.AddSingleton(swim);
 builder.Services.AddSingleton(swim.Lead(config.GetSection("Routes").Get<RoutesOptions>() ?? new RoutesOptions()));
 builder.Services.AddSingleton(config.GetSection("Photos").Get<PhotosOptions>() ?? new PhotosOptions());
 builder.Services.AddSingleton(config.GetSection("Liveries").Get<LiveriesOptions>() ?? new LiveriesOptions());
+builder.Services.AddSingleton(config.GetSection("OpenSky").Get<OpenSkyOptions>() ?? new OpenSkyOptions());
 builder.Services.AddSingleton(config.GetSection("Logos").Get<LogosOptions>() ?? new LogosOptions());
 builder.Services.AddSingleton(config.GetSection("Map").Get<MapOptions>() ?? new MapOptions());
 builder.Services.AddSingleton(config.GetSection("Web").Get<WebOptions>() ?? new WebOptions());
@@ -70,6 +71,7 @@ AddSource(SwimClient.ClientName, TimeSpan.FromSeconds(3), 5);
 AddSource(Routes.ClientName, TimeSpan.FromSeconds(8), 1);
 AddSource(Commons.ClientName, TimeSpan.FromSeconds(20), 10, redirects: true);
 AddSource(AircraftLiveries.ClientName, TimeSpan.FromSeconds(10), 3);
+AddSource(OpenSky.ClientName, TimeSpan.FromSeconds(20), 2);
 AddSource(AirlineLogos.ClientName, TimeSpan.FromSeconds(10), 1);
 AddSource(TelemetryRelay.ClientName, TimeSpan.FromSeconds(5), 1);
 
@@ -105,6 +107,7 @@ else if (feeds.World.Enabled)
 
 builder.Services.AddSingleton<Routes>();
 builder.Services.AddSingleton<SwimClient>();
+builder.Services.AddSingleton<OpenSky>();
 builder.Services.AddSingleton<FlightDetails>();
 builder.Services.AddSingleton<Search>();
 builder.Services.AddSingleton<Commons>();

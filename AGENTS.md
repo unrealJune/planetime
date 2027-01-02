@@ -29,6 +29,8 @@ deploy/                 Docker Compose and the Helm chart. deploy/local is yours
   (`PLANETIME_REPLAY=1`). Two things may ask: somebody looking, and `Feeds/World.cs`, which keeps the world in memory. That
   one takes only turns nobody waits for, asks about no place more often than every 2 to 5 minutes, and stops at any
   trouble. Never add a third, and never let an estimate stand in for asking where somebody looks.
+- **OpenSky is asked once for a flight, when somebody opens it,** and never about one that SWIM knows or that is in SWIM's
+  area.
 - **Blocked aircraft stay hidden**, under every name they go by. The tests for this in `swim/` are a gate, too.
 - **Telemetry never holds a position, a map tile, a call sign, an aircraft's address, search text or a
   person.** The tests for this are a gate.

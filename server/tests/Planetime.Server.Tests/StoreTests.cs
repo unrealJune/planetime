@@ -11,9 +11,9 @@ public sealed class StoreTests
 
     public StoreTests() => _store = new AircraftStore(_clock, new Estimates(new Borders([])));
 
-    private void See(double lat, double lon, int? altitude = 10_000, string? callsign = "DAL1") => _store.Apply([new Aircraft
+    private void See(double lat, double lon, int? altitude = 10_000, string? callsign = "DAL1", int? speed = null) => _store.Apply([new Aircraft
     {
-        Hex = "a44cfd", Callsign = callsign, Shape = "jet", Lat = lat, Lon = lon, Altitude = altitude, PositionAt = _clock.Ms,
+        Hex = "a44cfd", Callsign = callsign, Shape = "jet", Lat = lat, Lon = lon, Altitude = altitude, Speed = speed, PositionAt = _clock.Ms,
     }], _clock.Ms);
 
     private IReadOnlyList<TrailPoint> Trail => _store.Find("a44cfd")!.Trail;
@@ -93,6 +93,93 @@ public sealed class StoreTests
         _clock.Pass(TimeSpan.FromMinutes(61));
         _store.Apply([], _clock.Ms);
         Assert.Null(_store.Find("a44cfd"));
+    }
+
+    [Theory]
+    [InlineData(5.5, -10, 36_000, "DAL1", 3)] // New York to Ireland without a receiver.
+    [InlineData(5.5, -10, 36_000, null, 3)] // Its callsign comes in a message of its own, a little later.
+    [InlineData(5.5, -10, 36_000, "DAL2", 1)]
+    [InlineData(5.5, -70, 36_000, "DAL1", 1)] // It has been on the ground, or it would be further.
+    [InlineData(5.5, -10, 4_000, "DAL1", 1)] // It was landing when it was last heard.
+    [InlineData(13, 60, 36_000, "DAL1", 1)] // Nobody flies over an ocean for that long.
+    public void Over_an_ocean_it_stays_the_same_flight(double hours, double lon, int lastAltitude, string? callsign, int points)
+    {
+        See(42, -71, altitude: lastAltitude, speed: 480);
+        _clock.Pass(60);
+        See(42.1, -70.9, altitude: lastAltitude, speed: 480);
+        _clock.Pass(TimeSpan.FromHours(hours / 2));
+        _store.Apply([], _clock.Ms);
+        Assert.Null(_store.Find("a44cfd"));
+        _clock.Pass(TimeSpan.FromHours(hours / 2));
+        See(53, lon, altitude: 38_000, callsign: callsign, speed: 470);
+        Assert.Equal(points, Trail.Count);
+    }
+
+    private static TrailPoint At(double lon, double lat, long at) => new(lon, lat, 35_000, at);
+
+    [Fact]
+    public void Somebody_elses_points_go_before_the_first_and_into_the_holes()
+    {
+        var start = _clock.Ms;
+        See(50, 0, altitude: 35_000);
+        _clock.Pass(60);
+        See(50.1, 0.1, altitude: 35_000);
+        _clock.Pass(TimeSpan.FromMinutes(30));
+        See(53, 3, altitude: 35_000);
+        Assert.False(_store.Find("a44cfd")!.PastAsked);
+
+        _store.Complete("a44cfd", "DAL1", [
+            At(-4, 47, start - 1_800_000), At(-2, 48.5, start - 900_000),
+            At(0.05, 50.05, start + 30_000), // Nothing is missing there.
+            At(1.5, 51.5, start + 900_000),
+            At(9, 53, start + 3_600_000)]); // After the last of ours it has nothing to say.
+        Assert.Equal([-4, -2, 0, 0.1, 1.5, 3], Trail.Select(point => point.Lon));
+        Assert.True(_store.Find("a44cfd")!.PastAsked);
+
+        // The next flight has a past of its own.
+        _clock.Pass(60);
+        See(53.1, 3.1, callsign: "DAL2");
+        Assert.False(_store.Find("a44cfd")!.PastAsked);
+        // And an answer that comes too late is about another flight.
+        _store.Complete("a44cfd", "DAL1", [At(-4, 47, start)]);
+        Assert.Single(Trail);
+    }
+
+    [Fact]
+    public void A_past_that_cannot_be_its_own_is_left_out()
+    {
+        See(50, 0, altitude: 35_000);
+        _store.Complete("a44cfd", "DAL1", [At(-120, 30, _clock.Ms - 600_000)]);
+        Assert.Single(Trail);
+        Assert.True(_store.Find("a44cfd")!.PastAsked);
+    }
+
+    [Theory]
+    [InlineData(-179.999999, -89.999999, null, 0)]
+    [InlineData(180, 90, -1_200, 1_798_828_818_123)]
+    [InlineData(-84.6012, 39.2234, 60_000, 4_102_444_800_999)]
+    [InlineData(0, 0, 0, 1)]
+    public void A_point_keeps_all_it_is_given_in_16_bytes(double lon, double lat, int? altitude, long at)
+    {
+        var point = new TrailPoint(lon, lat, altitude, at);
+        Assert.Equal((lon, lat, altitude, at), (point.Lon, point.Lat, point.Altitude, point.At));
+        Assert.Equal(16, System.Runtime.CompilerServices.Unsafe.SizeOf<TrailPoint>());
+        TrailPoint[] trail = [point, new(8.5, 50.033333, null, at + 1), new(-8.5, -50, 35_000, at + 250_123), point];
+        Assert.Equal(trail, PackedTrail.Unpack(PackedTrail.Pack(trail)));
+    }
+
+    [Theory]
+    [InlineData("gICAgICAgICAgICAgIA=")] // A number that never ends.
+    [InlineData("AgIC")]
+    [InlineData("/////w//////D///AgI=")]
+    public void Nonsense_is_no_trail(string packed) => Assert.Null(PackedTrail.Unpack(Convert.FromBase64String(packed)));
+
+    [Fact]
+    public void Flying_straight_takes_few_bytes()
+    {
+        var trail = Enumerable.Range(0, 100).Select(i => new TrailPoint(8 + i * 0.3, 50 + i * 0.1, 36_000, _clock.Ms + i * 180_000)).ToArray();
+        Assert.InRange(PackedTrail.Pack(trail).Length, 100, 1_050);
+        Assert.Equal([], PackedTrail.Unpack([])!);
     }
 }
 
