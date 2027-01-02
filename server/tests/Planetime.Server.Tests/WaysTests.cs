@@ -343,6 +343,25 @@ public sealed class WaysTests : IDisposable
     }
 
     [Fact]
+    public async Task A_flight_that_was_silent_for_a_while_is_still_one_flight()
+    {
+        using var app = App();
+        var flight = Fly(ToMadrid, North, everyMinutes: 2);
+        await WatchAsync(app, Hex, "DLH1800", flight[..^1]);
+        Assert.Equal(1, Assert.Single(app.Services.GetRequiredService<KnownWays>().Of("EDDF", "LEMD")).Flights);
+        // It had only been waiting to land.
+        var store = app.Services.GetRequiredService<AircraftStore>();
+        foreach (var (lat, lon, altitude) in new[] { (40.7, -3.4, (int?)4000), (40.47, -3.56, (int?)null) })
+        {
+            app.Clock.Pass(TimeSpan.FromMinutes(2));
+            store.Apply([new Aircraft { Hex = Hex, Callsign = "DLH1800", Shape = "jet", Lat = lat, Lon = lon, Track = 210, Speed = 150, Altitude = altitude, OnGround = altitude is null, PositionAt = app.Clock.Ms }], app.Clock.Ms);
+        }
+        Assert.True(store.Find(Hex)!.Trail.Count > 3);
+        await LearnerOf(app).StepAsync(Cancel);
+        Assert.Equal(1, Assert.Single(app.Services.GetRequiredService<KnownWays>().Of("EDDF", "LEMD")).Flights);
+    }
+
+    [Fact]
     public async Task Nobody_is_learned_from_but_airlines_and_no_aircraft_is_on_disk()
     {
         using var app = App();
@@ -408,8 +427,9 @@ public sealed class WaysTests : IDisposable
         var leg = Leg("KATL", "KDEN");
         for (var i = 0; i < 2; i++)
         {
+            var flight = Fly(leg, [(37, -92)], everyMinutes: 0.5, began: 1_798_800_000_000 + i * 86_400_000);
             app.Swim.Answer = request => request.RequestUri!.AbsolutePath == "/v1/flight/DAL12"
-                ? FakeNet.Json(Filed("KATL", "KDEN", Fly(leg, [(37, -92)], everyMinutes: 0.5)))
+                ? FakeNet.Json(Filed("KATL", "KDEN", flight))
                 : new HttpResponseMessage(HttpStatusCode.NotFound);
             await LookOver(app, Sky.Plane("a00001", 37, -92, "DAL12"), Sky.Plane("a00002", 37, -93, "N123AB"));
             var asked = app.Swim.Asked.Count;
