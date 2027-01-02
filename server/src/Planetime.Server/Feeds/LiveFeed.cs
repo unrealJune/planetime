@@ -12,8 +12,8 @@ public sealed record LiveView(FeedStatus Feed, long RefreshAfterMs, List<Aircraf
 
 /// <summary>
 /// Turns people looking at the map into as few upstream requests as possible. Nothing is asked unless someone
-/// is looking; a viewport inside a circle that was just fetched costs nothing; and everyone who wants the same
-/// circle waits for the same request.
+/// is looking; a viewport inside a circle that was just fetched costs nothing; everyone who wants the same
+/// circle waits for the same request; and a viewport that everyone has left gives up its place in the line.
 /// </summary>
 public sealed class LiveFeed
 {
@@ -46,27 +46,47 @@ public sealed class LiveFeed
     public async Task<LiveView> LookAsync(Bbox view, CancellationToken cancel)
     {
         Region region;
-        Task? refresh;
-        lock (_gate)
+        Refresh? refresh;
+        do
         {
-            region = RegionFor(view);
-            region.WantedAt = _clock.GetUtcNow();
-            if (region.Refresh is null && IsDue(region)) region.Refresh = Task.Run(() => RefreshAsync(region), CancellationToken.None);
-            refresh = region.Refresh;
+            lock (_gate)
+            {
+                region = RegionFor(view);
+                region.WantedAt = _clock.GetUtcNow();
+                if (region.Refresh is null && IsDue(region))
+                {
+                    var started = region.Refresh = new Refresh();
+                    started.Done = Task.Run(() => RefreshAsync(region, started), CancellationToken.None);
+                }
+                refresh = region.Refresh;
+                if (refresh is not null) refresh.Waiting++;
+            }
+            if (refresh is not null) await WaitAsync(refresh, cancel);
         }
-
-        if (refresh is not null)
-        {
-            // The request itself goes on if this caller leaves: others may be waiting for it.
-            try { await refresh.WaitAsync(Patience, cancel); }
-            catch (TimeoutException) { }
-        }
+        // Everyone else left just before, and took its place in the line with them.
+        while (refresh is { GivenUp: true });
 
         var fetchedAt = region.FetchedAt;
         var aircraft = _store.In(view, (aircraft, reportedAt) => IsCurrent(region, fetchedAt, aircraft, reportedAt));
         var status = Status(region);
         Measures.Shown(status, aircraft.Count);
         return new LiveView(status, RefreshAfter(region), aircraft);
+    }
+
+    private async Task WaitAsync(Refresh refresh, CancellationToken cancel)
+    {
+        try { await refresh.Done.WaitAsync(Patience, cancel); }
+        // This caller gets the last known sky and comes back for the new one, so it is still wanted.
+        catch (TimeoutException) { }
+        catch (OperationCanceledException)
+        {
+            // Somebody moving the map leaves a viewport behind every half second. At one request a second, the one they
+            // stop at would have to wait for all of those.
+            bool last;
+            lock (_gate) last = --refresh.Waiting == 0;
+            if (last) await refresh.Left.CancelAsync();
+            throw;
+        }
     }
 
     /// <summary>
@@ -148,7 +168,7 @@ public sealed class LiveFeed
 
     private Pace PaceOf(Feed feed) => Pace.For(feed.Allowance, feed.IntervalMs is { } own ? _options with { IntervalMs = own } : _options);
 
-    private async Task RefreshAsync(Region region)
+    private async Task RefreshAsync(Region region, Refresh refresh)
     {
         try
         {
@@ -158,7 +178,7 @@ public sealed class LiveFeed
                 tried.Add(feed);
                 try
                 {
-                    var seen = await AcrossBordersAsync(region, feed, await feed.AroundAsync(Fit(region.Circle, feed), CancellationToken.None));
+                    var seen = await AcrossBordersAsync(region, feed, await feed.AroundAsync(Fit(region.Circle, feed), refresh.Left.Token));
                     var now = Now;
                     _store.Apply(seen, now);
                     (region.FetchedAt, region.Source) = (now, feed);
@@ -167,6 +187,10 @@ public sealed class LiveFeed
                 }
                 catch (FeedException) { }
             }
+        }
+        catch (OperationCanceledException)
+        {
+            refresh.GivenUp = true;
         }
         finally
         {
@@ -225,7 +249,12 @@ public sealed class LiveFeed
     private long RefreshAfter(Region region)
     {
         TimeSpan wait;
-        if (Pick(region) is { } feed)
+        if (region.FetchedAt is null && region.Refresh is not null)
+        {
+            // Nothing to show yet, and it is on its way.
+            wait = TimeSpan.FromSeconds(1);
+        }
+        else if (Pick(region) is { } feed)
         {
             var due = (region.FetchedAt ?? Now) + (long)PaceOf(feed).Interval!.Value.TotalMilliseconds;
             wait = TimeSpan.FromMilliseconds(due - Now);
@@ -247,9 +276,19 @@ public sealed class LiveFeed
         /// <summary>Those that know the middle of it, in order.</summary>
         public List<Feed> Feeds { get; } = feeds;
         public DateTimeOffset WantedAt { get; set; }
-        public Task? Refresh { get; set; }
+        public Refresh? Refresh { get; set; }
         public long? FetchedAt { get; set; }
         public Feed? Source { get; set; }
+    }
+
+    private sealed class Refresh
+    {
+        public Task Done { get; set; } = Task.CompletedTask;
+        public int Waiting { get; set; }
+        public CancellationTokenSource Left { get; } = new();
+
+        /// <summary>It never got to ask anybody, because everyone had left.</summary>
+        public bool GivenUp { get; set; }
     }
 
     private sealed record Lookup(long At, Lazy<Task<bool>> Answer);

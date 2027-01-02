@@ -50,6 +50,25 @@ public sealed class LiveFeedTests
     }
 
     [Fact]
+    public async Task Places_passed_on_the_way_do_not_hold_up_the_one_people_stop_at()
+    {
+        var rig = new FeedRig(FeedRig.Source("adsb.fi") with { MinIntervalMs = 300 });
+        rig.Net.Answer = _ => Sky.Answer(rig.Clock.Ms, 400, 500, Sky.Delta2824);
+        await rig.Feed.LookAsync(Cincinnati, Cancel);
+        foreach (var step in Enumerable.Range(1, 10))
+        {
+            using var moving = new CancellationTokenSource();
+            var passed = rig.Feed.LookAsync(Cincinnati with { South = 38.7 - step * 3, North = 39.6 - step * 3 }, moving.Token);
+            await moving.CancelAsync();
+            await Assert.ThrowsAnyAsync<OperationCanceledException>(() => passed);
+        }
+        // Somebody else comes to the last of those places just as the first one leaves it.
+        Assert.NotNull((await rig.Feed.LookAsync(Cincinnati with { South = 8.7, North = 9.6 }, Cancel)).Feed.AgeMs);
+        Assert.Equal(2, rig.Net.Asked.Count);
+        Assert.Contains("/point/9.", rig.Net.Urls[1]);
+    }
+
+    [Fact]
     public async Task Nothing_is_asked_while_nobody_looks_and_nothing_again_before_it_is_due()
     {
         var rig = Rig();

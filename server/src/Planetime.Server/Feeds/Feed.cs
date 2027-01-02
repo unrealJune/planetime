@@ -34,16 +34,18 @@ public sealed class Feed(FeedOptions options, IHttpClientFactory clients, Aircra
 
     public bool CanLookUp(LookupKind kind) => Template(kind) != "";
 
-    public Task<List<Aircraft>> AroundAsync(Circle circle, CancellationToken cancel) =>
+    /// <param name="circle">Where to look.</param>
+    /// <param name="left">Gives up the place in the line. A request that has been sent goes on, because its answer is worth having.</param>
+    public Task<List<Aircraft>> AroundAsync(Circle circle, CancellationToken left) =>
         AskAsync(options.PointPath
             .Replace("{lat}", FormattableString.Invariant($"{circle.Lat:0.####}"))
             .Replace("{lon}", FormattableString.Invariant($"{circle.Lon:0.####}"))
-            .Replace("{radius}", FormattableString.Invariant($"{circle.RadiusNm}")), "area", cancel);
+            .Replace("{radius}", FormattableString.Invariant($"{circle.RadiusNm}")), "area", left);
 
-    public Task<List<Aircraft>> LookUpAsync(LookupKind kind, string value, CancellationToken cancel)
+    public Task<List<Aircraft>> LookUpAsync(LookupKind kind, string value, CancellationToken left)
     {
         var text = Uri.EscapeDataString(value);
-        return AskAsync(Template(kind).Replace("{callsign}", text).Replace("{registration}", text).Replace("{hex}", text), kind.ToString().ToLowerInvariant(), cancel);
+        return AskAsync(Template(kind).Replace("{callsign}", text).Replace("{registration}", text).Replace("{hex}", text), kind.ToString().ToLowerInvariant(), left);
     }
 
     private string Template(LookupKind kind) => kind switch
@@ -53,9 +55,9 @@ public sealed class Feed(FeedOptions options, IHttpClientFactory clients, Aircra
         _ => options.HexPath,
     };
 
-    private async Task<List<Aircraft>> AskAsync(string path, string kind, CancellationToken cancel)
+    private async Task<List<Aircraft>> AskAsync(string path, string kind, CancellationToken left)
     {
-        await WaitTurnAsync(cancel);
+        await WaitTurnAsync(left);
         _quota.Spend();
         // Of its own, because one request can answer many people: each of their spans only waits for it.
         using var span = Measures.Spans.StartActivity("feed.request");
@@ -65,7 +67,7 @@ public sealed class Feed(FeedOptions options, IHttpClientFactory clients, Aircra
         {
             using var request = new HttpRequestMessage(HttpMethod.Get, $"{options.BaseUrl.TrimEnd('/')}/{path}");
             if (options.ApiKey != "") request.Headers.TryAddWithoutValidation(options.ApiKeyHeader, options.ApiKey);
-            using var response = await clients.CreateClient(ClientName).SendAsync(request, HttpCompletionOption.ResponseHeadersRead, cancel);
+            using var response = await clients.CreateClient(ClientName).SendAsync(request, HttpCompletionOption.ResponseHeadersRead, CancellationToken.None);
 
             var refusedFor = _quota.Observe(response);
             if (!response.IsSuccessStatusCode)
@@ -75,8 +77,8 @@ public sealed class Feed(FeedOptions options, IHttpClientFactory clients, Aircra
                 throw new FeedException($"{Name} answered {(int)response.StatusCode}.");
             }
 
-            await using var body = await response.Content.ReadAsStreamAsync(cancel);
-            var aircraft = await Readsb.ReadAsync(body, types, clock.GetUtcNow().ToUnixTimeMilliseconds(), cancel);
+            await using var body = await response.Content.ReadAsStreamAsync(CancellationToken.None);
+            var aircraft = await Readsb.ReadAsync(body, types, clock.GetUtcNow().ToUnixTimeMilliseconds(), CancellationToken.None);
             _failures = 0;
             outcome = "ok";
             span?.SetTag("planetime.count", aircraft.Count);
