@@ -285,13 +285,14 @@ public sealed class TelemetryTests : IAsyncLifetime
         var recorded = new Recorded();
         using var app = new TestApp(oidc: true, fakeNet: false, services: recorded.AddTo, settings: On(
             ("Feeds:Sources:0:BaseUrl", sources.Url + "/sky"), ("Feeds:Sources:0:ApiKey", "feeder-key"), ("Feeds:Sources:0:RequestsPerDay", "500"),
-            ("Routes:UrlTemplate", sources.Url + "/routes/{folder}/{airline}-{part}.csv"), ("Photos:ApiUrl", sources.Url + "/commons"), ("Logos:UrlTemplate", sources.Url + "/logos/{icao}.png"),
+            ("Routes:UrlTemplate", sources.Url + "/routes/{folder}/{airline}-{part}.csv"), ("Photos:ApiUrl", sources.Url + "/commons"), ("Logos:UrlTemplate", sources.Url + "/logos/{icao}.png"), ("Liveries:SiteUrl", sources.Url + "/drawings/"),
             ("Swim:Url", sources.Url + "/swim"), ("Swim:Only", "false"), ("Logging:LogLevel:Default", "Trace"), ("Logging:LogLevel:Microsoft", "Trace"), ("Logging:LogLevel:System", "Trace")));
         var broken = false;
         sources.Answer = request => broken ? Results.Text("<nonsense DAL2824 at 39.2234>", "application/json") : request.Path.ToString() switch
         {
             var path when path.StartsWith("/sky/", StringComparison.Ordinal) => Results.Text($$"""{"ac":[{{Sky.Delta2824}}],"now":{{app.Clock.Ms}}}""", "application/json"),
             var path when path.StartsWith("/routes/", StringComparison.Ordinal) => Results.Text(RoutesTests.Delta, "text/plain"),
+            "/drawings/n3764d" => Results.Text(LiveryTests.Page(source: "", image: """<img class="grand" src="/img/n3764d.webp" width="1280" height="318">"""), "text/html"),
             "/swim/v1/status" => Results.Text($$$"""{"now":{{{app.Clock.Ms}}},"feeds":{"sfdps":{"messages":1,"bytes":1,"last":1}},"aircraft":1}""", "application/json"),
             var path when path.StartsWith("/swim/v1/", StringComparison.Ordinal) => Results.Text("""{"plan":{"origin":"KMCO","destination":"KCVG"}}""", "application/json"),
             _ => Results.StatusCode(503),
@@ -309,7 +310,7 @@ public sealed class TelemetryTests : IAsyncLifetime
             foreach (var path in new[]
             {
                 "/api/v1/aircraft?bbox=-85.2,38.7,-84.0,39.6", "/api/v1/aircraft/a44cfd", "/api/v1/aircraft/A44CFD/photo", "/api/v1/airlines/DAL/logo", "/api/v1/photos/98765432109",
-                "/api/v1/aircraft?bbox=-85.2,38.7,-84.0,39.6&known=true",
+                "/api/v1/aircraft/a44cfd/livery", "/api/v1/liveries/n3764d", "/api/v1/aircraft?bbox=-85.2,38.7,-84.0,39.6&known=true",
                 "/api/v1/search?q=delta%202824", "/api/v1/search?q=UAL7531", "/api/v1/search?q=N9753Z", "/api/v1/search?q=zzwords", "/api/v1/zz-unknown/a44cfd", "/api/v1/aircraft?bbox=zzwords", "/settings/zz-page",
             })
             {
@@ -328,7 +329,7 @@ public sealed class TelemetryTests : IAsyncLifetime
 
         // The sources were asked about all of this, so there was something to hide. Nobody's trace went along.
         var asked = string.Join('\n', sources.Received.Select(request => request.Path));
-        Assert.All(["/sky/v3/lat/39", "/sky/v2/callsign/UAL7531", "/sky/v2/registration/N9753Z", "/routes/D/DAL-all.csv", "/logos/DAL.png", "/swim/v2/point/39", "/swim/v1/flight/DAL2824"], path => Assert.Contains(path, asked));
+        Assert.All(["/sky/v3/lat/39", "/sky/v2/callsign/UAL7531", "/sky/v2/registration/N9753Z", "/routes/D/DAL-all.csv", "/logos/DAL.png", "/drawings/n3764d", "/img/n3764d.webp", "/swim/v2/point/39", "/swim/v1/flight/DAL2824"], path => Assert.Contains(path, asked));
         Assert.All(sources.Received, request => Assert.DoesNotContain(request.Headers.Keys, key => key.ToLowerInvariant() is "traceparent" or "tracestate" or "baggage" or "correlation-context"));
 
         Recorded.Flush(app);
@@ -340,7 +341,7 @@ public sealed class TelemetryTests : IAsyncLifetime
         string[] secrets =
         [
             "a44cfd", "DAL2824", "DL2824", "2824", "N3764D", "UAL7531", "7531", "N9753Z", "9753", "39.2", "-84.6", "-85.2", "38.7", "39.6", "bbox=", "98765432109",
-            "zzwords", "zz-unknown", "zz-page", "zz-tracestate", "zz-baggage", "zz-agent", "feeder-key", token, "someone", "DAL", "/v2/", "/v3/", "/routes/", "/v1/flight", "127.0.0.1", "localhost",
+            "zzwords", "zz-unknown", "zz-page", "zz-tracestate", "zz-baggage", "zz-agent", "feeder-key", token, "someone", "DAL", "/v2/", "/v3/", "/routes/", "/v1/flight", "/drawings", "/img/", "Team USA", "127.0.0.1", "localhost",
         ];
         foreach (var secret in secrets)
         {
@@ -352,9 +353,9 @@ public sealed class TelemetryTests : IAsyncLifetime
         // What is left still answers an operator's questions.
         Assert.Contains("http.route=/api/v1/aircraft/{hex}", lines);
         Assert.Contains(recorded.Spans, span => span.DisplayName == "GET /api/v1/search" && span.ParentSpanId.ToHexString() == "b7ad6b7169203331");
-        Assert.All(["GET feed", "GET routes", "GET swim", "GET commons", "GET logos", "feed.request"], name => Assert.Contains(recorded.Spans, span => span.DisplayName == name));
+        Assert.All(["GET feed", "GET routes", "GET swim", "GET commons", "GET logos", "GET liveries", "feed.request"], name => Assert.Contains(recorded.Spans, span => span.DisplayName == name));
         Assert.All(
-            ["planetime.source=adsb.fi", "planetime.kind=area", "planetime.kind=callsign", "planetime.outcome=ok", "planetime.outcome=failed", "planetime.outcome=refused", "planetime.cache=routes", "planetime.cache=photos", "planetime.result=miss", "planetime.result=hit", "planetime.state=live", "planetime.state=down"],
+            ["planetime.source=adsb.fi", "planetime.kind=area", "planetime.kind=callsign", "planetime.outcome=ok", "planetime.outcome=failed", "planetime.outcome=refused", "planetime.cache=routes", "planetime.cache=photos", "planetime.cache=liveries", "planetime.result=miss", "planetime.result=hit", "planetime.state=live", "planetime.state=down"],
             pair => Assert.Contains(pair, lines));
         Assert.All(
             ["planetime.feed.requests", "planetime.feed.age", "planetime.feed.allowance", "planetime.feed.allowance.limit", "planetime.swim.messages", "planetime.swim.age", "planetime.swim.aircraft", "planetime.cache.lookups", "http.server.request.duration", "http.client.request.duration"],

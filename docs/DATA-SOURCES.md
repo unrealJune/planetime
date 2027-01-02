@@ -7,6 +7,7 @@
 | Airlines                | VRS standing data                                                                                  | CC0                                             | yes             |
 | Airports, runways       | [OurAirports](https://ourairports.com/data/)                                                       | public domain                                   | yes             |
 | Aircraft photos         | [Wikimedia Commons](https://commons.wikimedia.org/)                                                | each photo's own license, shown with its author | yes             |
+| Drawings of liveries    | [Every livery](https://everylivery.com/use)                                                        | free with a mention and a link                  | yes             |
 | Airline logos           | a URL template you choose                                                                          | trademarks of their owners                      | configurable    |
 | Base map                | any OpenMapTiles-schema tile server                                                                | OpenStreetMap, ODbL                             | yes             |
 | Positions, plans, times | the FAA's [SWIM](https://www.faa.gov/air_traffic/technology/swim), with [swim/](../swim/README.md) | see below                                       | with an account |
@@ -38,6 +39,15 @@ GitHub learns which airline somebody looks at, and not which flight.
 
 Estimates follow these routes, too. For that the files of the airlines in view are fetched one after the other, and nobody
 waits for them.
+
+## Every livery
+
+Drawings of single aircraft in the colors they really wear. [Its page on use](https://everylivery.com/use) allows them
+free of charge with the words "Aircraft image: everylivery.com" and a link, which the apps show next to each. The liveries
+themselves, and the names and logos in them, belong to the airlines.
+
+There is no API, so the server reads the page of an aircraft when somebody opens it: one request at a time, drawings kept
+for 30 days, and aircraft without one for a day. If the pages change, drawings are missing and a warning is in the log.
 
 ## The FAA's SWIM
 
