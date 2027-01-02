@@ -66,6 +66,7 @@ What the app needs before sign-in.
     "photos": true,
     "logos": true,
     "flightPlans": true,
+    "liveries": true,
     "telemetry": false
   },
   "attribution": [
@@ -83,6 +84,9 @@ What the app needs before sign-in.
 ## `GET /api/v1/aircraft?bbox=west,south,east,north`
 
 Everything airborne or moving in the box. `bbox` may cross the antimeridian (`west > east`).
+
+With `&known=true` the answer comes at once from what the server remembers, without asking any source. An app asks for
+both when it arrives somewhere new: it shows what is known, and then what is true.
 
 ```json
 {
@@ -111,6 +115,7 @@ Everything airborne or moving in the box. `bbox` may cross the antimeridian (`we
       "speed": 169,
       "verticalRate": -704,
       "positionAt": 1798828817754,
+      "estimatedSince": null,
       "emergency": null,
       "military": false
     }
@@ -118,6 +123,11 @@ Everything airborne or moving in the box. `bbox` may cross the antimeridian (`we
 }
 ```
 
+- `estimatedSince` is null for a position that was reported. Otherwise nobody has reported this aircraft since then, and
+  the server has flown it on from there: along its route where that is known, else straight ahead. `positionAt` is then
+  the moment the estimate is for, and `lat`, `lon`, `track` and `altitude` are as good as the guess.
+- An answer is complete for its box. An aircraft that an app still shows there and that isn't in it has landed or left.
+  (Not when `truncated`, and not with `known`.)
 - `feed.state`: `live` · `slowed` (pacing to stay inside the daily limit) · `exhausted` (limit reached, data is
   old) · `down` (upstream failing).
 - `feed.ageMs` is null until the source has answered once. `remainingToday` and `limitToday` are null for a
@@ -125,9 +135,10 @@ Everything airborne or moving in the box. `bbox` may cross the antimeridian (`we
 - `shape` is the map silhouette: `jet` · `heavy` · `regional` · `turboprop` · `light` · `helicopter` ·
   `glider` · `balloon` · `drone` · `vehicle` · `unknown`.
 - `altitude`, `speed`, `track`, `verticalRate`, `callsign`, `registration`, `typeCode` may be null.
-- At most 1,500 aircraft, highest first; `truncated` says more were left out.
+- At most 1,500 aircraft; `truncated` says more were left out. They are then thinned out evenly over the box, and each
+  place keeps its highest, so that a view of the whole world has no empty continents.
 - `features.flightPlans` in `/info` says whether the SWIM service is configured. `refreshAfterMs` is
-  when new data can exist, at most 10 minutes. The client waits at least that long.
+  when new data can exist, at most 10 minutes, and 0 with `known`. The client waits at least that long.
 
 ## `GET /api/v1/aircraft/{hex}`
 
@@ -203,6 +214,27 @@ One aircraft, for the sheet. 404 when it has not been seen for 10 minutes.
   "filedAltitude": 36000
 }
 ```
+
+## `GET /api/v1/aircraft/{hex}/livery`
+
+What this very aircraft is painted like, drawn from the side. 404 when there is no drawing of it, or `features.liveries`
+is off.
+
+```json
+{
+  "name": "Team USA",
+  "special": true,
+  "imageUrl": "/api/v1/liveries/n521dn",
+  "width": 1200,
+  "height": 298,
+  "credit": "everylivery.com",
+  "sourceUrl": "https://everylivery.com/n521dn"
+}
+```
+
+- `name` is null when the source has none. `special` is false for the airline's usual colors.
+- `imageUrl` is a transparent image, the nose to the left, without space around it. It needs a signed-in request.
+- The app writes "Aircraft image: everylivery.com" next to it, with a link to `sourceUrl`. That is the license.
 
 ## `GET /api/v1/aircraft/{hex}/photo`
 
