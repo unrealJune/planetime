@@ -105,6 +105,29 @@ public sealed class LegTests
         Assert.Equal(("JFK-LHR", true), Choose(atlantic, At(50, -35, 37000, 560, 75, 0)));
     }
 
+    /// <summary>Seen on 2027-01-01. Airlines that may not cross Russia fly round it, 1,200 nm from the shortest way.</summary>
+    [Theory]
+    [InlineData("LFPG,ZBAA", 40.6921, 50.7150, 86.6, "CDG-PEK")]
+    [InlineData("RPLL,RCTP,EHAM", 42.6021, 50.7595, 232.4, "TPE-AMS")]
+    public void A_long_leg_may_go_round_a_country(string stops, double lat, double lon, double track, string leg) =>
+        Assert.Equal(leg, Choose([.. stops.Split(',').Select(code => Airports.Find(code)!)], At(lat, lon, 35000, 490, track, 0))?.Leg);
+
+    /// <summary>Seen on 2027-01-01, all of them an hour out of Tokyo or Seoul and heading for the jet stream or the pole.</summary>
+    [Theory]
+    [InlineData("RJAA,EDDF", 36.0145, 142.5451, 44.8, "NRT-FRA")]
+    [InlineData("RJTT,KORD", 35.9258, 140.9366, 103.8, "HND-ORD")]
+    [InlineData("RJTT,EGLL", 36.5557, 142.8062, 49.8, "HND-LHR")]
+    public void A_long_leg_need_not_set_out_toward_its_end(string stops, double lat, double lon, double track, string leg) =>
+        Assert.Equal((leg, true), Choose([.. stops.Split(',').Select(code => Airports.Find(code)!)], At(lat, lon, 32000, 590, track, 0)));
+
+    [Fact]
+    public void A_long_leg_is_not_flown_backward_or_on_another_ocean()
+    {
+        List<Airport> route = [Airports.Find("KJFK")!, Airports.Find("EGLL")!];
+        Assert.NotEqual(true, Choose(route, At(50, -35, 37000, 480, 260, 0))?.Likely);
+        Assert.Null(Choose(route, At(40, -150, 37000, 480, 60, 0)));
+    }
+
     [Fact]
     public void A_triangle_has_three_legs()
     {

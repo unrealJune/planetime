@@ -1,9 +1,10 @@
 import { type Board, boardSvg, PAINT, routeBoard, ROWS, textBoard } from './flipdot';
-import type { Aircraft } from './api';
+import type { Aircraft, Airport, TrailPoint } from './api';
 import { emergencyOf, statusOf, timeOf } from './describe';
 import { boundsOf, distanceNm, greatCircle, grow, project, turn } from './geo';
 import { COAST_MS, frameInterval, Glide } from './glide';
 import { logsBody, scrub, traceparent, tracesBody } from './otlp';
+import { wayBehind } from './path';
 import { altitude, duration, speed, track, verticalRate } from './units';
 
 const MCO: [number, number] = [-81.309, 28.4294];
@@ -54,6 +55,50 @@ describe('geo', () => {
     expect(w).toBeCloseTo(165.5);
     expect(e).toBeCloseTo(-176.5);
     expect(boundsOf([MCO, CVG])).toEqual([CVG[0], MCO[1], MCO[0], CVG[1]]);
+  });
+});
+
+describe('the way behind', () => {
+  const airport = (lon: number, lat: number) => ({ icao: 'KJFK', lon, lat }) as Airport;
+  const JFK = airport(-73.78, 40.64);
+  const at = (lon: number, lat: number, minutes: number): TrailPoint => [
+    lon,
+    lat,
+    37000,
+    T + minutes * 60_000,
+  ];
+
+  test('first heard over Ireland, it came from New York without being seen', () => {
+    const { seen, unseen } = wayBehind(JFK, [at(-12, 53, 0), at(-11.5, 53, 2)]);
+    expect(seen).toHaveLength(1);
+    expect(unseen).toHaveLength(1);
+    expect(unseen[0]![0]).toEqual([expect.closeTo(-73.78), expect.closeTo(40.64)]);
+    expect(unseen[0]!.at(-1)).toEqual([expect.closeTo(-12), expect.closeTo(53)]);
+  });
+  test('an ocean between two points is not drawn as if it had been seen', () => {
+    const { seen, unseen } = wayBehind(JFK, [
+      at(-73.7, 40.7, 0),
+      at(-73.2, 40.9, 2),
+      at(-12, 53, 290),
+      at(-11.5, 53, 292),
+    ]);
+    expect(seen.map((piece) => piece.length)).toEqual([2, 2]);
+    expect(unseen).toHaveLength(1);
+  });
+  test('a flight seen from the start has no holes', () => {
+    const trail = [
+      at(-73.7, 40.7, 0),
+      at(-73.6, 40.8, 2),
+      at(-73.6, 40.8, 60),
+      at(-73.5, 40.9, 62),
+    ];
+    expect(wayBehind(JFK, trail)).toEqual({ seen: [trail], unseen: [] });
+    expect(wayBehind(null, trail).unseen).toEqual([]);
+    expect(wayBehind(JFK, [])).toEqual({ seen: [], unseen: [] });
+  });
+  test('over the Pacific it goes the short way', () => {
+    const { unseen } = wayBehind(airport(139.78, 35.55), [at(-140, 50, 0)]);
+    expect(unseen[0]!.at(-1)![0]).toBeCloseTo(220);
   });
 });
 

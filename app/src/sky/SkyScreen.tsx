@@ -138,6 +138,7 @@ export function SkyScreen() {
         selected={selected?.hex ?? null}
         label={aircraft && (aircraft.callsign ?? titleOf(aircraft, detail))}
         trail={detail?.trail ?? NO_TRAIL}
+        origin={flight?.origin ?? null}
         destination={flight?.destination ?? null}
         covered={covered}
         userLocation={located}

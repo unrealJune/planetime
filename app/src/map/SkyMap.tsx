@@ -20,7 +20,7 @@ import { lastView } from '@/data/view';
 import { useMapPalette } from './palette';
 import { setBearing } from './bearing';
 import { Here } from './Here';
-import { FIRST_VIEW, type SkyMapProps } from './mapProps';
+import { FIRST_VIEW, FURTHEST_OUT, type SkyMapProps } from './mapProps';
 import { mapProblem } from './problems';
 import { Traffic } from './Traffic';
 
@@ -36,6 +36,7 @@ export function SkyMap({
   selected,
   label,
   trail,
+  origin,
   destination,
   covered,
   userLocation,
@@ -152,7 +153,7 @@ export function SkyMap({
       >
         <Camera
           ref={camera}
-          minZoom={2.5}
+          minZoom={FURTHEST_OUT}
           maxZoom={16}
           initialViewState={{ center: start.center, zoom: start.zoom }}
         />
@@ -164,6 +165,7 @@ export function SkyMap({
           selected={selected}
           label={label}
           trail={trail}
+          origin={origin}
           destination={destination}
           ground={ground}
           callsigns={callsigns}

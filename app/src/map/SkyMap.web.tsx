@@ -18,7 +18,7 @@ import { ISLAND, isWide } from '@/web/layout';
 import { Sky } from '@/web/Sky';
 
 import { setBearing } from './bearing';
-import { FIRST_VIEW, type SkyMapProps } from './mapProps';
+import { FIRST_VIEW, FURTHEST_OUT, type SkyMapProps } from './mapProps';
 import { useMapPalette } from './palette';
 import { mapProblem } from './problems';
 
@@ -54,6 +54,7 @@ export function SkyMap({
   selected,
   label,
   trail,
+  origin,
   destination,
   covered,
   userLocation,
@@ -187,7 +188,7 @@ export function SkyMap({
       style: first.current,
       center: start.center,
       zoom: start.zoom,
-      minZoom: 2.5,
+      minZoom: FURTHEST_OUT,
       maxZoom: 16,
       // The map turns but never tilts, as in the apps.
       maxPitch: 0,
@@ -259,6 +260,7 @@ export function SkyMap({
           selected={selected}
           label={label}
           trail={trail}
+          origin={origin}
           destination={destination}
           ground={ground}
           callsigns={callsigns}
