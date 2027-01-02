@@ -213,7 +213,7 @@ export function SkyMap({
       setMap(null);
       m.remove();
     };
-  }, [start]);
+  }, [start, look]);
 
   const styled = useRef(style);
   useEffect(() => {
