@@ -30,7 +30,7 @@ public sealed class LiveFeedTests
         var views = await Task.WhenAll(looks);
         Assert.Single(rig.Net.Asked);
         Assert.All(views, view => Assert.Equal("a44cfd", Assert.Single(view.Aircraft).Hex));
-        Assert.All(views, view => Assert.Equal(new FeedStatus("live", "adsb.lol", 0, 400, 500), view.Feed));
+        Assert.All(views, view => Assert.Equal(new FeedStatus("live", "adsb.fi", 0, 400, 500), view.Feed));
         Assert.All(views, view => Assert.Equal(8000, view.RefreshAfterMs));
     }
 
@@ -98,7 +98,7 @@ public sealed class LiveFeedTests
         rig.Clock.Pass(300);
         var view = await rig.Feed.LookAsync(Cincinnati, Cancel);
         Assert.Single(rig.Net.Asked);
-        Assert.Equal(new FeedStatus("exhausted", "adsb.lol", 300_000, 25, 500), view.Feed);
+        Assert.Equal(new FeedStatus("exhausted", "adsb.fi", 300_000, 25, 500), view.Feed);
         Assert.Single(view.Aircraft);
         Assert.Equal(600_000, view.RefreshAfterMs);
 
@@ -123,7 +123,7 @@ public sealed class LiveFeedTests
             return response;
         };
         var view = await rig.Feed.LookAsync(Cincinnati, Cancel);
-        Assert.Equal(new FeedStatus("exhausted", "adsb.lol", null, 0, 500), view.Feed);
+        Assert.Equal(new FeedStatus("exhausted", "adsb.fi", null, 0, 500), view.Feed);
         rig.Clock.Pass(3600);
         await rig.Feed.LookAsync(Cincinnati, Cancel);
         Assert.Single(rig.Net.Asked);
@@ -204,7 +204,7 @@ public sealed class LiveFeedTests
         var rig = Rig();
         await Task.WhenAll(Enumerable.Range(0, 10).Select(_ => rig.Feed.LookUpAsync(LookupKind.Registration, "N3764D", Cancel)));
         await rig.Feed.LookUpAsync(LookupKind.Registration, "N3764D", Cancel);
-        Assert.Equal("https://adsb.lol.example.com/v2/registration/N3764D", Assert.Single(rig.Net.Urls));
+        Assert.Equal("https://adsb.fi.example.com/v2/registration/N3764D", Assert.Single(rig.Net.Urls));
         Assert.NotNull(rig.Store.Find("a44cfd"));
         rig.Clock.Pass(121);
         await rig.Feed.LookUpAsync(LookupKind.Registration, "N3764D", Cancel);
@@ -214,7 +214,7 @@ public sealed class LiveFeedTests
     [Fact]
     public async Task The_key_goes_in_its_header()
     {
-        var rig = new FeedRig(FeedRig.Source("adsb.lol") with { ApiKey = "secret" });
+        var rig = new FeedRig(FeedRig.Source("adsb.fi") with { ApiKey = "secret" });
         rig.Net.Answer = _ => Sky.Answer(rig.Clock.Ms);
         await rig.Feed.LookAsync(Cincinnati, Cancel);
         Assert.Equal("secret", Assert.Single(rig.Net.Asked[0].Headers.GetValues("x-api-key")));

@@ -101,12 +101,6 @@ spec:
               value: {{ .Values.swim.only | quote }}
             {{- end }}
             {{- with .Values.existingSecret }}
-            - name: Feeds__Sources__0__ApiKey
-              valueFrom:
-                secretKeyRef:
-                  name: {{ . }}
-                  key: adsb-lol-api-key
-                  optional: true
             - name: OTEL_EXPORTER_OTLP_HEADERS
               valueFrom:
                 secretKeyRef:

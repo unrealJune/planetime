@@ -116,12 +116,8 @@ public sealed class LegTests
 
 public sealed class RoutesTests
 {
-    public const string Delta2824 = """
-        {"callsign":"DAL2824","number":"2824","airline_code":"DAL","airport_codes":"KCVG-KMCO-KCVG","_airport_codes_iata":"CVG-MCO-CVG","_airports":[
-        {"name":"Cincinnati Northern Kentucky International Airport","icao":"KCVG","iata":"CVG","location":"Cincinnati / Covington","countryiso2":"US","lat":39.048801,"lon":-84.667801,"alt_feet":896,"alt_meters":273.1},
-        {"name":"Orlando International Airport","icao":"KMCO","iata":"MCO","location":"Orlando","countryiso2":"US","lat":28.429399,"lon":-81.308998,"alt_feet":96,"alt_meters":29.26},
-        {"name":"Cincinnati Northern Kentucky International Airport","icao":"KCVG","iata":"CVG","location":"Cincinnati / Covington","countryiso2":"US","lat":39.048801,"lon":-84.667801,"alt_feet":896,"alt_meters":273.1}]}
-        """;
+    public const string Delta = "\uFEFFCallsign,Code,Number,AirlineCode,AirportCodes\r\nDAL12,DAL,12,DAL,KATL-KBOS\r\nDAL0AB,DAL,0AB,DAL,KATL-KJFK\r\nDAL2824,DAL,2824,DAL,KCVG-KMCO-KCVG\r\nDAL7,DAL,7,DAL,KATL-QQQQ\r\n";
+    private const string Source = "https://raw.githubusercontent.com/vradarserver/standing-data/main/routes/schema-01/";
 
     private readonly FakeClock _clock = new();
     private readonly FakeNet _net = new();
@@ -131,31 +127,59 @@ public sealed class RoutesTests
     public RoutesTests() => _routes = new Routes(new RoutesOptions(), new FakeClients(_net), new Airports(), _clock, NullLogger<Routes>.Instance);
 
     [Fact]
-    public async Task A_route_is_asked_for_once_a_day()
+    public async Task An_airline_is_asked_for_once_a_day()
     {
-        _net.Answer = _ => FakeNet.Json(Delta2824);
+        _net.Answer = _ => FakeNet.Csv(Delta);
         var route = await _routes.FindAsync("DAL2824", Cancel);
         Assert.Equal(["CVG", "MCO", "CVG"], route!.Select(stop => stop.Iata));
         _clock.Pass(TimeSpan.FromHours(23));
-        await _routes.FindAsync("DAL2824", Cancel);
-        Assert.Equal("https://vrs-standing-data.adsb.lol/routes/DA/DAL2824.json", Assert.Single(_net.Urls));
+        Assert.NotNull(await _routes.FindAsync("DAL12", Cancel));
+        Assert.Null(await _routes.FindAsync("DAL9999", Cancel));
+        Assert.Equal(Source + "D/DAL-all.csv", Assert.Single(_net.Urls));
         _clock.Pass(TimeSpan.FromHours(2));
         await _routes.FindAsync("DAL2824", Cancel);
         Assert.Equal(2, _net.Asked.Count);
     }
 
-    [Fact]
-    public async Task An_unknown_callsign_is_remembered_for_a_day_and_a_fault_for_minutes()
+    [Theory]
+    [InlineData("DAL0012", "BOS")]
+    [InlineData("DAL00AB", "JFK")]
+    [InlineData("DAL7", null)] // An airport that we do not know would leave a gap.
+    public async Task Zeros_in_front_do_not_count(string callsign, string? to)
     {
-        Assert.Null(await _routes.FindAsync("DAL9999", Cancel));
-        _clock.Pass(TimeSpan.FromHours(23));
-        Assert.Null(await _routes.FindAsync("DAL9999", Cancel));
-        Assert.Single(_net.Asked);
+        _net.Answer = _ => FakeNet.Csv(Delta);
+        Assert.Equal(to, (await _routes.FindAsync(callsign, Cancel))?[^1].Iata);
+    }
 
-        _net.Answer = _ => new HttpResponseMessage(HttpStatusCode.BadGateway);
-        Assert.Null(await _routes.FindAsync("DAL2824", Cancel));
-        _clock.Pass(TimeSpan.FromMinutes(6));
-        _net.Answer = _ => FakeNet.Json(Delta2824);
+    [Fact]
+    public async Task The_largest_airlines_have_a_file_for_each_digit()
+    {
+        _net.Answer = request => request.RequestUri!.AbsolutePath.EndsWith("/RYR-4.csv", StringComparison.Ordinal)
+            ? FakeNet.Csv("Callsign,Code,Number,AirlineCode,AirportCodes\n\"RYR4TX\",\"RYR\",\"4TX\",\"RYR\",\"EGSS-EIDW\"\n")
+            : new HttpResponseMessage(HttpStatusCode.NotFound);
+        Assert.Equal(["STN", "DUB"], (await _routes.FindAsync("RYR4TX", Cancel))!.Select(stop => stop.Iata));
+        await _routes.FindAsync("RYR4TX", Cancel);
+        Assert.Equal([Source + "R/RYR-all.csv", Source + "R/RYR-4.csv"], _net.Urls);
+    }
+
+    [Fact]
+    public async Task An_unknown_airline_is_remembered_for_a_day_and_a_fault_for_minutes()
+    {
+        Assert.Null(await _routes.FindAsync("QQQ9", Cancel));
+        _clock.Pass(TimeSpan.FromHours(23));
+        Assert.Null(await _routes.FindAsync("QQQ9", Cancel));
+        Assert.Equal(2, _net.Asked.Count);
+
+        foreach (var fault in new[] { new HttpResponseMessage(HttpStatusCode.BadGateway), FakeNet.Csv("<html>nonsense</html>"), FakeNet.Csv("") })
+        {
+            var before = _net.Asked.Count;
+            _net.Answer = _ => fault;
+            Assert.Null(await _routes.FindAsync("DAL2824", Cancel));
+            Assert.Null(await _routes.FindAsync("DAL2824", Cancel));
+            Assert.Equal(before + 1, _net.Asked.Count);
+            _clock.Pass(TimeSpan.FromMinutes(6));
+        }
+        _net.Answer = _ => FakeNet.Csv(Delta);
         Assert.NotNull(await _routes.FindAsync("DAL2824", Cancel));
     }
 
@@ -163,6 +187,8 @@ public sealed class RoutesTests
     [InlineData("../../etc")]
     [InlineData("DAL/24")]
     [InlineData("DA")]
+    [InlineData("N3764D")]
+    [InlineData("DAL")]
     public async Task Only_callsigns_go_into_the_address(string callsign)
     {
         Assert.Null(await _routes.FindAsync(callsign, Cancel));

@@ -70,9 +70,9 @@ What the app needs before sign-in.
   },
   "attribution": [
     {
-      "text": "adsb.lol",
-      "detail": "Live positions, ODbL 1.0",
-      "url": "https://www.adsb.lol/"
+      "text": "adsb.fi",
+      "detail": "Live positions, for personal and non-commercial use",
+      "url": "https://adsb.fi/"
     }
   ]
 }
@@ -87,13 +87,13 @@ Everything airborne or moving in the box. `bbox` may cross the antimeridian (`we
 ```json
 {
   "now": 1798828818001,
-  "refreshAfterMs": 8000,
+  "refreshAfterMs": 5000,
   "feed": {
     "state": "live",
-    "source": "adsb.lol",
+    "source": "adsb.fi",
     "ageMs": 1200,
-    "remainingToday": 412,
-    "limitToday": 500
+    "remainingToday": null,
+    "limitToday": null
   },
   "truncated": false,
   "aircraft": [
@@ -257,7 +257,7 @@ Flight numbers (`DL2824`, `delta 2824`), callsigns, registrations, hex addresses
 ```
 
 Looks at aircraft already known first and asks upstream only for an exact callsign, registration or hex that
-isn't, because each upstream lookup spends the daily limit.
+isn't, because lookups and the map share what the source allows.
 
 ## `POST /api/v1/telemetry/traces` and `POST /api/v1/telemetry/logs`
 

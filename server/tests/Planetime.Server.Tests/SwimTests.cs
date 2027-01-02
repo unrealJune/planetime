@@ -94,7 +94,7 @@ public sealed class SwimTests
             ? new HttpResponseMessage(HttpStatusCode.ServiceUnavailable)
             : Sky.Answer(app.Clock.Ms, 400, 500, Sky.Plane("a00001", 35.2, -75));
         var body = await Get(app, OffHatteras);
-        Assert.Equal(("live", "adsb.lol"), (body.GetProperty("feed").GetProperty("state").GetString(), body.GetProperty("feed").GetProperty("source").GetString()));
+        Assert.Equal(("live", "adsb.fi"), (body.GetProperty("feed").GetProperty("state").GetString(), body.GetProperty("feed").GetProperty("source").GetString()));
         Assert.Single(body.GetProperty("aircraft").EnumerateArray());
     }
 
@@ -106,7 +106,7 @@ public sealed class SwimTests
         Assert.True(info.GetProperty("features").GetProperty("flightPlans").GetBoolean());
         var names = info.GetProperty("attribution").EnumerateArray().Select(entry => entry.GetProperty("text").GetString()).ToList();
         Assert.Contains("SWIM", names);
-        Assert.DoesNotContain("adsb.lol", names);
+        Assert.DoesNotContain("adsb.fi", names);
     }
 
     [Fact]

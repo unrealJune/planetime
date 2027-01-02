@@ -179,7 +179,7 @@ app.MapWebApp();
 
 if (auth.Mode == AuthMode.None)
 {
-    app.Logger.LogWarning("Auth:Mode is None: everyone who can reach this server can use it, and spend its daily allowance.");
+    app.Logger.LogWarning("Auth:Mode is None: everyone who can reach this server can use it, and what its sources allow.");
 }
 if (replay != ReplayMode.Off) app.Logger.LogWarning("Serving a simulated sky over Cincinnati ({Mode}). No position source is asked.", replay);
 app.Logger.LogInformation(

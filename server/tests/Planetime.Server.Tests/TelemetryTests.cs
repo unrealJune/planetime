@@ -284,14 +284,14 @@ public sealed class TelemetryTests : IAsyncLifetime
         await using var sources = await LocalServer.StartAsync();
         var recorded = new Recorded();
         using var app = new TestApp(oidc: true, fakeNet: false, services: recorded.AddTo, settings: On(
-            ("Feeds:Sources:0:BaseUrl", sources.Url + "/v2"), ("Feeds:Sources:0:ApiKey", "feeder-key"),
-            ("Routes:UrlTemplate", sources.Url + "/routes/{prefix}/{callsign}.json"), ("Photos:ApiUrl", sources.Url + "/commons"), ("Logos:UrlTemplate", sources.Url + "/logos/{icao}.png"),
+            ("Feeds:Sources:0:BaseUrl", sources.Url + "/sky"), ("Feeds:Sources:0:ApiKey", "feeder-key"), ("Feeds:Sources:0:RequestsPerDay", "500"),
+            ("Routes:UrlTemplate", sources.Url + "/routes/{folder}/{airline}-{part}.csv"), ("Photos:ApiUrl", sources.Url + "/commons"), ("Logos:UrlTemplate", sources.Url + "/logos/{icao}.png"),
             ("Swim:Url", sources.Url + "/swim"), ("Swim:Only", "false"), ("Logging:LogLevel:Default", "Trace"), ("Logging:LogLevel:Microsoft", "Trace"), ("Logging:LogLevel:System", "Trace")));
         var broken = false;
         sources.Answer = request => broken ? Results.Text("<nonsense DAL2824 at 39.2234>", "application/json") : request.Path.ToString() switch
         {
-            var path when path.StartsWith("/v2/", StringComparison.Ordinal) => Results.Text($$"""{"ac":[{{Sky.Delta2824}}],"now":{{app.Clock.Ms}}}""", "application/json"),
-            var path when path.StartsWith("/routes/", StringComparison.Ordinal) => Results.Text(RoutesTests.Delta2824, "application/json"),
+            var path when path.StartsWith("/sky/", StringComparison.Ordinal) => Results.Text($$"""{"ac":[{{Sky.Delta2824}}],"now":{{app.Clock.Ms}}}""", "application/json"),
+            var path when path.StartsWith("/routes/", StringComparison.Ordinal) => Results.Text(RoutesTests.Delta, "text/plain"),
             "/swim/v1/status" => Results.Text($$$"""{"now":{{{app.Clock.Ms}}},"feeds":{"sfdps":{"messages":1,"bytes":1,"last":1}},"aircraft":1}""", "application/json"),
             var path when path.StartsWith("/swim/v1/", StringComparison.Ordinal) => Results.Text("""{"plan":{"origin":"KMCO","destination":"KCVG"}}""", "application/json"),
             _ => Results.StatusCode(503),
@@ -327,7 +327,7 @@ public sealed class TelemetryTests : IAsyncLifetime
 
         // The sources were asked about all of this, so there was something to hide. Nobody's trace went along.
         var asked = string.Join('\n', sources.Received.Select(request => request.Path));
-        Assert.All(["/v2/point/39", "/v2/callsign/UAL7531", "/v2/registration/N9753Z", "/routes/DA/DAL2824.json", "/logos/DAL.png", "/swim/v2/point/39", "/swim/v1/flight/DAL2824"], path => Assert.Contains(path, asked));
+        Assert.All(["/sky/v3/lat/39", "/sky/v2/callsign/UAL7531", "/sky/v2/registration/N9753Z", "/routes/D/DAL-all.csv", "/logos/DAL.png", "/swim/v2/point/39", "/swim/v1/flight/DAL2824"], path => Assert.Contains(path, asked));
         Assert.All(sources.Received, request => Assert.DoesNotContain(request.Headers.Keys, key => key.ToLowerInvariant() is "traceparent" or "tracestate" or "baggage" or "correlation-context"));
 
         Recorded.Flush(app);
@@ -339,7 +339,7 @@ public sealed class TelemetryTests : IAsyncLifetime
         string[] secrets =
         [
             "a44cfd", "DAL2824", "DL2824", "2824", "N3764D", "UAL7531", "7531", "N9753Z", "9753", "39.2", "-84.6", "-85.2", "38.7", "39.6", "bbox=", "98765432109",
-            "zzwords", "zz-unknown", "zz-page", "zz-tracestate", "zz-baggage", "zz-agent", "feeder-key", token, "someone", "DAL", "/v2/", "/routes/", "/v1/flight", "127.0.0.1", "localhost",
+            "zzwords", "zz-unknown", "zz-page", "zz-tracestate", "zz-baggage", "zz-agent", "feeder-key", token, "someone", "DAL", "/v2/", "/v3/", "/routes/", "/v1/flight", "127.0.0.1", "localhost",
         ];
         foreach (var secret in secrets)
         {
@@ -353,12 +353,12 @@ public sealed class TelemetryTests : IAsyncLifetime
         Assert.Contains(recorded.Spans, span => span.DisplayName == "GET /api/v1/search" && span.ParentSpanId.ToHexString() == "b7ad6b7169203331");
         Assert.All(["GET feed", "GET routes", "GET swim", "GET commons", "GET logos", "feed.request"], name => Assert.Contains(recorded.Spans, span => span.DisplayName == name));
         Assert.All(
-            ["planetime.source=adsb.lol", "planetime.kind=area", "planetime.kind=callsign", "planetime.outcome=ok", "planetime.outcome=failed", "planetime.outcome=refused", "planetime.cache=routes", "planetime.cache=photos", "planetime.result=miss", "planetime.result=hit", "planetime.state=live", "planetime.state=down"],
+            ["planetime.source=adsb.fi", "planetime.kind=area", "planetime.kind=callsign", "planetime.outcome=ok", "planetime.outcome=failed", "planetime.outcome=refused", "planetime.cache=routes", "planetime.cache=photos", "planetime.result=miss", "planetime.result=hit", "planetime.state=live", "planetime.state=down"],
             pair => Assert.Contains(pair, lines));
         Assert.All(
             ["planetime.feed.requests", "planetime.feed.age", "planetime.feed.allowance", "planetime.feed.allowance.limit", "planetime.swim.messages", "planetime.swim.age", "planetime.swim.aircraft", "planetime.cache.lookups", "http.server.request.duration", "http.client.request.duration"],
             name => Assert.Contains(recorded.Metrics, metric => metric.Name == name));
-        Assert.Contains(recorded.Logs, log => log.FormattedMessage?.StartsWith("adsb.lol could not be read: JsonException. Next try in ", StringComparison.Ordinal) == true);
+        Assert.Contains(recorded.Logs, log => log.FormattedMessage?.StartsWith("adsb.fi could not be read: JsonException. Next try in ", StringComparison.Ordinal) == true);
         Assert.Contains(recorded.Logs, log => log.FormattedMessage?.StartsWith("A photo could not be looked up: ", StringComparison.Ordinal) == true);
         Assert.Contains(lines, line => line.StartsWith("event exception exception.message= exception.stacktrace=System.Net.Http.HttpRequestException", StringComparison.Ordinal));
     }
