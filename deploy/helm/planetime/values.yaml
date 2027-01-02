@@ -38,7 +38,7 @@ telemetry:
 # see swim/README.md.
 swim:
   enabled: false
-  # Ask nobody else for positions and routes. With false, adsb.lol shows the world outside the United States, and stands
+  # Ask nobody else for positions and routes. With false, adsb.fi shows the world outside the United States, and stands
   # in when this fails.
   only: true
   # Any number of made-up flights instead of the real feeds, to try it out.
@@ -63,8 +63,7 @@ swim:
     limits:
       memory: 128Mi
 
-# A Secret with any of these keys, all of them optional:
-#   adsb-lol-api-key   a feeder's key: 7,200 requests a day instead of 500
+# A Secret with this key, which is optional:
 #   otlp-headers       name=value,name=value, sent to the collector
 existingSecret: ""
 

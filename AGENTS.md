@@ -25,7 +25,7 @@ deploy/                 Docker Compose and the Helm chart. deploy/local is yours
   pre-commit hook: `git config core.hooksPath tools/git-hooks`.
 - **Nothing in an app is secret**, and that includes `EXPO_PUBLIC_*` and everything the web app serves. Keys,
   budgets and the telemetry collector's address stay on the server.
-- **adsb.lol allows 500 requests a day for everyone behind one address.** Work against the simulated sky
+- **adsb.fi allows one request a second, and only personal, non-commercial use.** Work against the simulated sky
   (`PLANETIME_REPLAY=1`). Never add a request that isn't caused by somebody looking.
 - **Blocked aircraft stay hidden**, under every name they go by. The tests for this in `swim/` are a gate, too.
 - **Telemetry never holds a position, a map tile, a call sign, an aircraft's address, search text or a

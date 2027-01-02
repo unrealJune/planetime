@@ -16,7 +16,7 @@ dotnet test --solution Planetime.slnx
 ```
 
 Development listens on `http://0.0.0.0:5240`, so a phone on the same network can reach it, and needs no
-sign-in. **Use the simulated sky for app work**: adsb.lol allows 500 requests a day for everyone behind one
+sign-in. **Use the simulated sky for app work**: adsb.fi allows one request a second for everyone behind one
 address. Routes, photos and logos are real in both.
 
 `PLANETIME_REPLAY` also takes `slowed`, `exhausted` or `down`, to see how the app looks in each state of the
@@ -55,7 +55,6 @@ Any setting works in `appsettings.json` or as an environment variable with `__` 
 | `Server:PublicUrl` | from each request | The address people use, e.g. `https://planetime.example.com` |
 | `Server:Contact` | | Added to the User-Agent sent to data sources. Nothing is sent unless it is set |
 | `DATA_DIR` | `/data` | |
-| `Feeds:Sources:0:ApiKey` | | An adsb.lol feeder key: 7,200 requests a day instead of 500 |
 | `Swim:Url` | | The service in [swim/](../swim/README.md), for positions, plans and times over the United States |
 | `Swim:Only` | `true` | Ask nobody else for positions and routes. With `false`, the sources above show the rest of the world, and stand in when it fails |
 | `Map:TilesUrl`, `Map:MaxZoom`, `Map:Attribution` | OpenFreeMap, `14` | Any tiles in the OpenMapTiles schema |
@@ -75,34 +74,36 @@ Any other OpenID Connect provider works if its access tokens are JWTs. If its to
 host than its issuer (Google's is), name that host in `Web:ConnectTo`, or the web app's security policy
 blocks the sign-in.
 
-### A second source of positions
+### Other sources of positions
 
-Sources are tried in order: the next one answers when the one before fails, has used up its day or does not cover the place. Only
-adsb.lol is on. [adsb.fi](https://github.com/adsbfi/opendata) needs nothing but configuration; its terms allow
-personal, non-commercial use only and one request a second:
+Sources are tried in order: the next one answers when the one before fails, has used up its day or does not cover the
+place. Only [adsb.fi](https://github.com/adsbfi/opendata) is on. Any other that answers in readsb's JSON needs nothing but
+configuration:
 
 ```json
 {
   "Feeds": {
     "Sources": [
-      { "Name": "adsb.lol", "…": "as in appsettings.json" },
+      { "Name": "adsb.fi", "…": "as in appsettings.json" },
       {
-        "Name": "adsb.fi",
-        "Enabled": true,
-        "BaseUrl": "https://opendata.adsb.fi/api",
-        "PointPath": "v3/lat/{lat}/lon/{lon}/dist/{radius}",
+        "Name": "My receiver",
+        "BaseUrl": "https://receiver.example.com/v2",
+        "PointPath": "point/{lat}/{lon}/{radius}",
+        "CallsignPath": "callsign/{callsign}",
+        "ApiKey": "",
+        "ApiKeyHeader": "x-api-key",
         "RequestsPerDay": 0,
-        "MinIntervalMs": 1100,
+        "MinIntervalMs": 1000,
         "MaxRadiusNm": 250,
-        "Attribution": { "Text": "adsb.fi", "Detail": "Live positions", "Url": "https://adsb.fi/" }
+        "Attribution": { "Text": "My receiver", "Detail": "Live positions", "Url": "https://receiver.example.com/" }
       }
     ]
   }
 }
 ```
 
-`RequestsPerDay: 0` means no daily limit. As environment variables that is `Feeds__Sources__1__Name=adsb.fi` and
-so on; the first source then stays as it is.
+`RequestsPerDay: 0` means no daily limit. As environment variables that is `Feeds__Sources__1__Name` and so on; the first
+source then stays as it is.
 
 ## Telemetry
 

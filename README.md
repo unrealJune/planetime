@@ -7,11 +7,11 @@ and what it looks like.
 
 - **Native on both phones.** SwiftUI and Liquid Glass on iOS, Jetpack Compose and Material 3 Expressive on
   Android, from one Expo project. There is a web app as well.
-- **Free data.** Live positions come from [adsb.lol](https://www.adsb.lol/), routes and airports from open data,
+- **Free data.** Live positions come from [adsb.fi](https://adsb.fi/), routes and airports from open data,
   photos from Wikimedia Commons. In the United States it can take the FAA's own feeds instead, with filed routes and
-  times and without a daily limit.
-- **Your server.** One small ASP.NET Core container does the asking, so a whole household shares one daily
-  allowance and no key is ever inside an app.
+  times.
+- **Your server.** One small ASP.NET Core container does the asking, so a whole household counts as one and no
+  key is ever inside an app.
 - **Your sign-in.** Any OpenID Connect provider, such as authentik. The apps and the web use the same public
   client with PKCE.
 - **Your map.** Any vector tiles in the OpenMapTiles schema. OpenFreeMap when you have none.

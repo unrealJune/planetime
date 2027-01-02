@@ -24,7 +24,7 @@ public sealed record Aircraft
     public bool Military { get; init; }
 }
 
-/// <summary>Reads the JSON that readsb writes and adsb.lol, adsb.fi and others pass on.</summary>
+/// <summary>Reads the JSON that readsb writes and adsb.fi and others pass on.</summary>
 public static class Readsb
 {
     private static readonly JsonSerializerOptions Json = new() { NumberHandling = JsonNumberHandling.AllowReadingFromString };
@@ -33,7 +33,7 @@ public static class Readsb
     {
         var answer = await JsonSerializer.DeserializeAsync<Answer>(body, Json, cancel) ?? throw new JsonException("The answer is empty.");
         var entries = answer.Ac ?? answer.Aircraft ?? throw new JsonException("The answer has no aircraft list.");
-        // readsb itself counts in seconds, adsb.lol in milliseconds. A clock ahead of ours would put positions in the future.
+        // readsb itself counts in seconds, those who pass it on in milliseconds. A clock ahead of ours would put positions in the future.
         var now = answer.Now switch { null => receivedAt, < 1e11 => (long)(answer.Now.Value * 1000), _ => (long)answer.Now.Value };
         now = Math.Min(now, receivedAt);
         return [.. entries.Select(entry => Read(entry, types, now)).OfType<Aircraft>()];

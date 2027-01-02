@@ -17,12 +17,12 @@ public sealed class ApiTests
         using var app = new TestApp();
         var body = await Get(app, Cincinnati);
         Assert.Equal(["now", "refreshAfterMs", "feed", "truncated", "aircraft"], Names(body));
-        Assert.Equal("""{"state":"live","source":"adsb.lol","ageMs":0,"remainingToday":400,"limitToday":500}""", body.GetProperty("feed").GetRawText());
-        Assert.Equal(8000, body.GetProperty("refreshAfterMs").GetInt64());
+        Assert.Equal("""{"state":"live","source":"adsb.fi","ageMs":0,"remainingToday":400,"limitToday":500}""", body.GetProperty("feed").GetRawText());
+        Assert.Equal(5000, body.GetProperty("refreshAfterMs").GetInt64());
         Assert.Equal(
             $$"""{"hex":"a44cfd","callsign":"DAL2824","registration":"N3764D","typeCode":"B738","shape":"jet","lat":39.2234,"lon":-84.6012,"track":231,"altitude":2725,"onGround":false,"speed":169,"verticalRate":-704,"positionAt":{{app.Clock.Ms - 247}},"emergency":null,"military":false}""",
             Assert.Single(body.GetProperty("aircraft").EnumerateArray()).GetRawText());
-        Assert.StartsWith("https://api.adsb.lol/v2/point/", Assert.Single(app.Feed.Urls));
+        Assert.StartsWith("https://opendata.adsb.fi/api/v3/lat/", Assert.Single(app.Feed.Urls));
     }
 
     [Fact]
@@ -40,7 +40,7 @@ public sealed class ApiTests
     public async Task One_aircraft_with_everything_known_about_it()
     {
         using var app = new TestApp();
-        app.Routes.Answer = _ => FakeNet.Json(RoutesTests.Delta2824);
+        app.Routes.Answer = _ => FakeNet.Csv(RoutesTests.Delta);
         await Get(app, Cincinnati);
         var body = await Get(app, "/api/v1/aircraft/a44cfd");
         Assert.Equal(["now", "refreshAfterMs", "feed", "aircraft", "flight", "airframe", "trail", "progress", "plan"], Names(body));
@@ -60,7 +60,7 @@ public sealed class ApiTests
     public async Task A_settled_route_survives_a_go_around()
     {
         using var app = new TestApp();
-        app.Routes.Answer = _ => FakeNet.Json(RoutesTests.Delta2824);
+        app.Routes.Answer = _ => FakeNet.Csv(RoutesTests.Delta);
         await Get(app, Cincinnati);
         await Get(app, "/api/v1/aircraft/a44cfd");
 
@@ -108,7 +108,7 @@ public sealed class ApiTests
 
         app.Feed.Answer = _ => Sky.Answer(app.Clock.Ms, 399, 500, Sky.Plane("aaaaaa", 50, 8, "DLH400"));
         Assert.Equal("LH400", (await Get(app, "/api/v1/search?q=LH400")).GetProperty("aircraft")[0].GetProperty("title").GetString());
-        Assert.Equal("https://api.adsb.lol/v2/callsign/DLH400", app.Feed.Urls[1]);
+        Assert.Equal("https://opendata.adsb.fi/api/v2/callsign/DLH400", app.Feed.Urls[1]);
 
         app.Feed.Answer = _ => Sky.Answer(app.Clock.Ms, 399, 500, Sky.Plane("bbbbbb", 50, 8, "KFS171").Replace("B738", "LJ45"));
         Assert.Equal("Kalitta Charters · Learjet 45", (await Get(app, "/api/v1/search?q=KFS171")).GetProperty("aircraft")[0].GetProperty("subtitle").GetString());
@@ -208,7 +208,7 @@ public sealed class ReplayTests
     public async Task The_simulated_sky_has_everything_the_app_needs_to_show()
     {
         using var app = new TestApp(environment: "Development", settings: new() { ["PLANETIME_REPLAY"] = "1" });
-        app.Routes.Answer = _ => FakeNet.Json(RoutesTests.Delta2824);
+        app.Routes.Answer = _ => FakeNet.Csv(RoutesTests.Delta);
         var sky = JsonDocument.Parse(await app.Client().GetStringAsync("/api/v1/aircraft?bbox=-90,35,-79,43", Cancel)).RootElement;
         Assert.Equal("live", sky.GetProperty("feed").GetProperty("state").GetString());
         Assert.True(sky.GetProperty("aircraft").GetArrayLength() >= 150);

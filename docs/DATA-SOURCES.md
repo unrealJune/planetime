@@ -2,8 +2,8 @@
 
 | Data                    | Source                                                                                             | Terms                                           | On by default   |
 | ----------------------- | -------------------------------------------------------------------------------------------------- | ----------------------------------------------- | --------------- |
-| Live positions          | [adsb.lol](https://www.adsb.lol/docs/open-data/api)                                                | ODbL 1.0, attribution                           | yes             |
-| Callsign → route        | [VRS standing data](https://github.com/vradarserver/standing-data), via adsb.lol's mirror          | CC0                                             | yes             |
+| Live positions          | [adsb.fi](https://github.com/adsbfi/opendata)                                                      | personal, non-commercial use, attribution       | yes             |
+| Callsign → route        | [VRS standing data](https://github.com/vradarserver/standing-data)                                 | CC0                                             | yes             |
 | Airlines                | VRS standing data                                                                                  | CC0                                             | yes             |
 | Airports, runways       | [OurAirports](https://ourairports.com/data/)                                                       | public domain                                   | yes             |
 | Aircraft photos         | [Wikimedia Commons](https://commons.wikimedia.org/)                                                | each photo's own license, shown with its author | yes             |
@@ -11,21 +11,25 @@
 | Base map                | any OpenMapTiles-schema tile server                                                                | OpenStreetMap, ODbL                             | yes             |
 | Positions, plans, times | the FAA's [SWIM](https://www.faa.gov/air_traffic/technology/swim), with [swim/](../swim/README.md) | see below                                       | with an account |
 
-## adsb.lol's daily limit
+## adsb.fi
 
-| Key                                                         | Requests per day |
-| ----------------------------------------------------------- | ---------------- |
-| none                                                        | 500 per IP       |
-| ad-hoc key (free, [request form](https://www.adsb.lol/mmb)) | 1,000            |
-| feeder key (free, for running a receiver that feeds them)   | 7,200            |
+Needs no key and sets no daily limit. [Its terms](https://github.com/adsbfi/opendata#terms) ask for three things:
 
-A day is 86,400 s; polling every 5 s around the clock would take 17,280. So the server polls only while
-someone is looking, shares one request between everyone looking at the same sky, and slows down as the day's
-allowance runs low. Phones glide each aircraft along its track between updates.
+- **One request a second** from each address. The server's map and its searches wait in one line for that.
+- **Personal, non-commercial use only,** and no passing the data on. Use another source for anything else.
+- **A mention with a link,** which every app shows from `/api/v1/info`.
+
+The server asks only while someone is looking, every 5 s, and shares one request between everyone looking at the same
+sky. Phones glide each aircraft along its track between updates.
+
+## Routes
+
+The files of Virtual Radar Server's standing data, straight from GitHub: one for each airline, and kept for a day. So
+GitHub learns which airline somebody looks at, and not which flight.
 
 ## The FAA's SWIM
 
-On when `Swim:Url` names the service in [swim/](../swim/README.md). It then takes the place of adsb.lol and of the free
+On when `Swim:Url` names the service in [swim/](../swim/README.md). It then takes the place of adsb.fi and of the free
 routes, and adds filed routes and times. It covers the United States with Alaska, Hawaii, Puerto Rico and the sea around
 them, and nothing else. Europe's counterpart,
 [EUROCONTROL's B2B services](https://www.eurocontrol.int/service/network-manager-business-business-b2b-web-services), is

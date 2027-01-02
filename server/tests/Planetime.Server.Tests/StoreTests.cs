@@ -102,7 +102,7 @@ public sealed class ReadsbTests
         Readsb.ReadAsync(new MemoryStream(Encoding.UTF8.GetBytes(json)), new AircraftTypes(), receivedAt, TestContext.Current.CancellationToken);
 
     [Fact]
-    public async Task It_reads_what_adsb_lol_really_sends()
+    public async Task It_reads_what_really_comes()
     {
         var aircraft = await Read("""
             {"ac":[

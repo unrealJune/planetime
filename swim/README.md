@@ -107,8 +107,8 @@ subscribed to:
 | Could not be read | none of 83,000 messages |
 | Aircraft | 3,900, and plans for 7,300 flights |
 
-Around New York it had nearly every airline flight in the air that adsb.lol had, typically 2.3 km and 250 ft apart, from
-fixes that were 14 s old.
+Around New York it had nearly every airline flight in the air that volunteers' receivers had, typically 2.3 km and 250 ft
+apart, from fixes that were 14 s old.
 
 To get by with less traffic, subscribe to nothing but flight data in SFDPS and TFMS, and TAIS and SMES in STDDS. SMES is
 what moves on the ground at large airports, and the first to go if that is still too much.

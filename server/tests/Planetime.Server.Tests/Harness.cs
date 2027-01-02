@@ -49,6 +49,8 @@ public sealed class FakeNet : HttpMessageHandler
     public static HttpResponseMessage Json(string body, HttpStatusCode status = HttpStatusCode.OK) =>
         new(status) { Content = new StringContent(body, Encoding.UTF8, "application/json") };
 
+    public static HttpResponseMessage Csv(string body) => new(HttpStatusCode.OK) { Content = new StringContent(body, Encoding.UTF8, "text/plain") };
+
     public static HttpResponseMessage File(byte[] body, string type)
     {
         var response = new HttpResponseMessage(HttpStatusCode.OK) { Content = new ByteArrayContent(body) };
@@ -101,7 +103,7 @@ public sealed class FeedRig
 
     public FeedRig(params FeedOptions[] sources)
     {
-        if (sources.Length == 0) sources = [Source("adsb.lol")];
+        if (sources.Length == 0) sources = [Source("adsb.fi")];
         Store = new AircraftStore(Clock);
         var types = new AircraftTypes();
         Feed = new LiveFeed(

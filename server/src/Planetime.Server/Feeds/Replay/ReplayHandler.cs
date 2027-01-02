@@ -22,6 +22,7 @@ public sealed class ReplayHandler(ReplaySky sky, ReplayMode mode, TimeProvider c
         var part = request.RequestUri!.Segments.Select(segment => segment.Trim('/')).ToArray();
         var aircraft = part switch
         {
+            [.., "lat", var lat, "lon", var lon, "dist", var radius] => Around(new Circle(Number(lat), Number(lon), (int)Number(radius)), now),
             [.., "point", var lat, var lon, var radius] => Around(new Circle(Number(lat), Number(lon), (int)Number(radius)), now),
             [.., var kind, var value] => sky.At(now).Where(a => string.Equals(kind switch { "hex" => a.Hex, "callsign" => a.Callsign, _ => a.Registration }, value, StringComparison.OrdinalIgnoreCase)),
             _ => [],
