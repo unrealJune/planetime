@@ -5,6 +5,7 @@ pub mod feeds;
 pub mod hash;
 pub mod http;
 pub mod json;
+pub mod keep;
 #[doc(hidden)]
 pub mod marks;
 pub mod news;

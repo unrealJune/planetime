@@ -9,9 +9,11 @@ use criterion::{Criterion, Throughput, criterion_group, criterion_main};
 use planetime_swim::fake::Fake;
 use planetime_swim::feeds;
 use planetime_swim::http::{self, Service};
-use planetime_swim::news::{Filing, Hear, Sight};
+use planetime_swim::keep::{self, Kept};
+use planetime_swim::news::{Feed, Filing, Fix, Hear, Sight, UNKNOWN};
 use planetime_swim::num;
 use planetime_swim::sky::Sky;
+use planetime_swim::tail;
 use planetime_swim::text::{Callsign, Code};
 
 /// Keeps the optimizer honest and does nothing else.
@@ -114,6 +116,72 @@ fn answer(c: &mut Criterion) {
     group.finish();
 }
 
+/// What a restart costs, with trails as long as the real ones are, which is some 138 points.
+fn over_a_restart(c: &mut Criterion) {
+    let now = http::now();
+    let folder = std::env::temp_dir().join(format!("planetime-swim-bench-{}", std::process::id()));
+    let mut group = c.benchmark_group("keep");
+    for count in [1_000, 6_000] {
+        let sky = wandering(count, now);
+        let kept = sky.keep(now);
+        let bytes = kept.write();
+        println!("keep/{count} flights: {} points in {} bytes", kept.trails.len(), bytes.len());
+        // Only this keeps the feeds waiting.
+        group.bench_function(format!("copy/{count}"), |b| b.iter(|| sky.keep(black_box(now))));
+        group.bench_function(format!("write/{count}"), |b| b.iter(|| black_box(&kept).write()));
+        group.bench_function(format!("save/{count}"), |b| b.iter(|| keep::save(&folder, black_box(&kept)).unwrap()));
+        group.bench_function(format!("load/{count}"), |b| {
+            b.iter(|| {
+                let mut sky = Sky::default();
+                sky.recall(Kept::read(black_box(&bytes), now).ok().unwrap(), now);
+                assert_eq!(sky.aircraft(), count);
+                sky
+            });
+        });
+    }
+    group.finish();
+    _ = std::fs::remove_dir_all(folder);
+}
+
+/// Flights that turn and climb as often as real ones, seen by radars that are not quite sure.
+fn wandering(count: usize, now: i64) -> Sky {
+    let mut sky = Sky::default();
+    let mut dice = 0x05EE_D0FA_115C_1E55u64;
+    let mut roll = |sides: i32| {
+        dice ^= dice << 13;
+        dice ^= dice >> 7;
+        dice ^= dice << 17;
+        ((dice >> 16) % sides as u64) as i32
+    };
+    for index in 0..count {
+        let mut sight = Sight::new(Feed::EnRoute);
+        (sight.key, sight.callsign) = (index as u64 + 1, Callsign::new(format!("AAL{index}").as_bytes()));
+        (sight.address, sight.kind) = (0xA0_0001 + index as u32 * 97, Code::new(b"B738"));
+        sight.registration = tail::registration(sight.address);
+        let (mut lat, mut lon, mut heading) = (3_000_000 + roll(1_500_000), -11_000_000 + roll(3_500_000), roll(360));
+        let steps = 40 + roll(1_450) as i64;
+        let mut filing = Filing::new(Feed::Flow);
+        (filing.key, filing.at, filing.callsign, filing.origin) = (sight.key, now, sight.callsign, Code::new(b"KCVG"));
+        (filing.registration, filing.address, filing.destination) = (sight.registration, sight.address, Code::new(b"KBOS"));
+        (filing.departure.actual, filing.arrival.estimated) = (now - steps * 12_000, now + 3_600_000);
+        filing.route = b"KCVG..ABCDE.J85.FGHIJ..KLMNO.Q480.PQRST..UVWXY.STARR2.KBOS/0210";
+        (sky.now, _) = (now, sky.filing(&filing));
+        for step in 0..steps {
+            if roll(7) == 0 {
+                heading += roll(24) - 12;
+            }
+            let (north, east) = (heading as f64).to_radians().sin_cos();
+            (lat, lon) = (lat + (north * 2_400.0) as i32, lon + (east * 3_000.0) as i32);
+            sky.now = now - (steps - 1 - step) * 12_000;
+            let altitude = (step as i32 * 400).min(36_000);
+            let (lat, lon) = (lat + roll(40) - 20, lon + roll(40) - 20);
+            sight.fix = Fix { at: sky.now, lat, lon, altitude, speed: 440, track: 900, climb: UNKNOWN, ground: false };
+            sky.sight(&sight);
+        }
+    }
+    sky
+}
+
 fn full(fake: &Fake, now: i64) -> Service {
     let service = Service::new(Sky::default());
     for index in 0..fake.len() {
@@ -208,6 +276,6 @@ fn quick(message: &[u8]) -> u64 {
 criterion_group! {
     name = benches;
     config = Criterion::default().warm_up_time(Duration::from_millis(400)).measurement_time(Duration::from_millis(1500)).sample_size(40);
-    targets = read, apply, answer
+    targets = read, apply, answer, over_a_restart
 }
 criterion_main!(benches);

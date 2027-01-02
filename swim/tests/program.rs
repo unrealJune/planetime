@@ -9,11 +9,17 @@ use std::time::{Duration, Instant};
 
 use planetime_swim::fake::Fake;
 use planetime_swim::http::now;
+use planetime_swim::keep;
+use planetime_swim::news::{Feed, Fix, Hear, Sight, UNKNOWN};
+use planetime_swim::sky::Sky;
+use planetime_swim::text::Callsign;
 use serde_json::Value;
 
 struct Program {
     child: Child,
     address: String,
+    /// What it said before it listened.
+    said: Vec<String>,
 }
 
 impl Drop for Program {
@@ -29,14 +35,25 @@ impl Program {
         command.env_clear().env("SWIM_LISTEN", "127.0.0.1:0").envs(settings.iter().copied()).stderr(Stdio::piped());
         let mut child = command.spawn().unwrap();
         let mut lines = BufReader::new(child.stderr.take().unwrap()).lines();
+        let mut said = vec![];
         let address = lines
             .by_ref()
             .map_while(Result::ok)
-            .find_map(|line| line.strip_prefix("Listening on ").map(String::from))
+            .find_map(|line| {
+                let address = line.strip_prefix("Listening on ").map(String::from);
+                said.push(line);
+                address
+            })
             .expect("it did not start");
         // Somebody has to keep reading, or the program would stop at a full pipe.
         std::thread::spawn(move || lines.map_while(Result::ok).for_each(|line| eprintln!("{line}")));
-        Self { child, address }
+        Self { child, address, said }
+    }
+
+    /// As Kubernetes and Docker do it.
+    fn stop(mut self) {
+        assert!(Command::new("kill").arg(self.child.id().to_string()).status().unwrap().success());
+        assert!(self.child.wait().unwrap().success());
     }
 
     fn ask(&self, path: &str) -> (u16, Value) {
@@ -138,4 +155,59 @@ fn makes_up_a_sky() {
     assert_eq!(code, 200);
     assert!(answer["ac"].as_array().unwrap().len() > 100);
     assert_eq!(program.ask("/nothing").0, 404);
+}
+
+#[test]
+fn goes_on_after_a_restart() {
+    let folder = folder("kept");
+    let (mut sky, end) = (Sky::default(), now());
+    for step in 0..200 {
+        let mut sight = Sight::new(Feed::EnRoute);
+        (sight.key, sight.callsign) = (1, Callsign::new(b"DAL4321"));
+        let (at, turn) = (end - (200 - step) * 12_000, (step % 20 - 10).abs() as i32);
+        let (lat, lon) = (3_900_000 + turn * 900, -8_400_000 + step as i32 * 1_500);
+        sight.fix = Fix { at, lat, lon, altitude: 30_000, speed: 440, track: 900, climb: UNKNOWN, ground: false };
+        sky.now = at;
+        sky.sight(&sight);
+    }
+    keep::save(&folder, &sky.keep(end)).unwrap();
+    let points = sky.trail(Callsign::new(b"DAL4321")).len();
+    assert!(points > 20);
+
+    let data = folder.to_str().unwrap();
+    let flight = |program: &Program| {
+        // It says nothing until something has come in.
+        program.wait_for("the first message", |status| status["feeds"]["sfdps"]["messages"].as_u64() > Some(0));
+        program.ask("/v1/flight/DAL4321")
+    };
+    let mut trails = vec![];
+    for _ in 0..2 {
+        let program = Program::start(&[("SWIM_FAKE", "1"), ("SWIM_DATA", data)]);
+        assert!(program.said.iter().any(|line| line.contains("go on from before")), "{:?}", program.said);
+        let (code, answer) = flight(&program);
+        assert_eq!(code, 200);
+        trails.push(answer["trail"].clone());
+        _ = std::fs::remove_file(folder.join("sky"));
+        program.stop();
+    }
+    assert!(trails[0].as_array().unwrap().len() == points && trails[0] == trails[1]);
+
+    // A file that is no good is said once, without what is in it, and then replaced.
+    let file = folder.join("sky");
+    let bytes = std::fs::read(&file).unwrap();
+    std::fs::write(&file, &bytes[..bytes.len() - 9]).unwrap();
+    let program = Program::start(&[("SWIM_FAKE", "1"), ("SWIM_DATA", data)]);
+    assert_eq!(program.said.iter().filter(|line| line.contains("SWIM_DATA")).count(), 1, "{:?}", program.said);
+    assert!(!program.said.concat().contains("DAL"));
+    assert_eq!(flight(&program).0, 404);
+    program.stop();
+    assert!(keep::load(&folder, &mut Sky::default(), now()).is_ok());
+
+    // And without the setting nothing is written.
+    std::fs::remove_file(&file).unwrap();
+    let program = Program::start(&[("SWIM_FAKE", "1")]);
+    flight(&program);
+    program.stop();
+    assert!(!file.exists());
+    _ = std::fs::remove_dir_all(folder);
 }

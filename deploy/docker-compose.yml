@@ -21,7 +21,8 @@ services:
     env_file: ../.env
     environment:
       SWIM_SOLCLIENT: /library/libsolclient.so.1
-    volumes: ["./local/library:/library:ro"]
+      SWIM_DATA: /data
+    volumes: ["./local/library:/library:ro", "sky:/data"]
     read_only: true
     cap_drop: [ALL]
     security_opt: ["no-new-privileges:true"]
@@ -29,3 +30,4 @@ services:
     restart: unless-stopped
 volumes:
   data:
+  sky:

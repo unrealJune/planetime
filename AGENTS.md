@@ -33,7 +33,8 @@ deploy/                 Docker Compose and the Helm chart. deploy/local is yours
   area, or that came along a usual way. What it says is never learned from.
 - **Usual ways and air corridors (`Ways/`) are about airports and places, not aircraft.** Only airline flights, only what
   was reported here and may be shown, and no address, registration or time in the files. The tests for this are a gate.
-- **Blocked aircraft stay hidden**, under every name they go by. The tests for this in `swim/` are a gate, too.
+- **Blocked aircraft stay hidden**, under every name they go by, also in what `SWIM_DATA` brings back after a restart. The
+  tests for this in `swim/` are a gate, too.
 - **Telemetry never holds a position, a map tile, a call sign, an aircraft's address, search text or a
   person.** The tests for this are a gate.
 - **Native controls, not copies of them.** A screen is `Name.ios.tsx` in SwiftUI, `Name.android.tsx` in Compose

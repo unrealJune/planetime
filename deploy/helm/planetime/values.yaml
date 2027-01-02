@@ -56,6 +56,14 @@ swim:
     image: busybox:1.37
     url: ""
     sha512: ""
+  # Where the flights in the air have been, for the next start: one file of about a kilobyte a flight, replaced every five
+  # minutes. Losing it costs the flights of that hour the beginning of their tracks.
+  persistence:
+    enabled: true
+    existingClaim: ""
+    storageClass: ""
+    size: 64Mi
+    accessMode: ReadWriteOnce
   resources:
     requests:
       cpu: 10m

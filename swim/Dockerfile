@@ -16,12 +16,15 @@ RUN case "$TARGETARCH" in amd64) echo x86_64 x86-64 ;; arm64) echo aarch64 aarch
 COPY . .
 RUN read -r rust gcc < /arch \
     && cargo build --release --locked --target "$rust-unknown-linux-gnu" \
-    && cp "target/$rust-unknown-linux-gnu/release/planetime-swim" /planetime-swim
+    && cp "target/$rust-unknown-linux-gnu/release/planetime-swim" /planetime-swim \
+    && mkdir /data
 
 # glibc, libssl and certificates, which Solace's library needs, and nothing else: not even a shell. That library is not
 # in here, because it is not ours to hand out. README.md says where it comes from.
 FROM gcr.io/distroless/cc-debian13:nonroot
 COPY --from=build /planetime-swim /planetime-swim
+# For SWIM_DATA: a new volume takes its owner from here.
+COPY --from=build --chown=65532:65532 /data /data
 ENV SWIM_LISTEN=0.0.0.0:8090
 EXPOSE 8090
 ENTRYPOINT ["/planetime-swim"]
