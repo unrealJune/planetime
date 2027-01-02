@@ -11,13 +11,13 @@ interface Props extends TrafficProps {
   style: number;
   palette: MapPalette;
   label: string | null;
-  callsigns: boolean;
 }
 
 /** Everything that flies, on a map in a browser. It draws nothing itself. */
-export function Sky({ map, style, palette, label, callsigns, ...props }: Props) {
+export function Sky({ map, style, palette, label, ...props }: Props) {
   const data = useTraffic(props);
-  const layers = skyLayers({ palette, label, callsigns, altitudeColors: props.altitudeColors });
+  const { callsigns, altitudeColors } = props;
+  const layers = skyLayers({ palette, label, callsigns, altitudeColors });
 
   const build = useEffectEvent(() => {
     for (const source of SOURCES) {

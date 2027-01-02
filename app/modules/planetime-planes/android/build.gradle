@@ -1,0 +1,49 @@
+apply plugin: 'com.android.library'
+apply plugin: 'expo-module-gradle-plugin'
+
+group = 'expo.modules.planetimeplanes'
+version = '0.1.0'
+
+// The very build of MapLibre that draws the map: the layer is a C++ class of theirs.
+def mapLibre = {
+  def manifest = new File(["node", "--print", "require.resolve('@maplibre/maplibre-react-native/package.json')"].execute(null, rootDir).text.trim())
+  def theirs = new Properties()
+  new File(manifest.parentFile, 'android/gradle.properties').withInputStream { theirs.load(it) }
+  def set = { name -> rootProject.ext.has("org.maplibre.reactnative.$name") ? rootProject.ext.get("org.maplibre.reactnative.$name") : theirs["org.maplibre.reactnative.$name"] }
+  if (set('nativeVariant') != 'opengl') throw new GradleException('planetime-planes draws with OpenGL, and the map does not.')
+  return "org.maplibre.gl:android-sdk-opengl:${set('nativeVersion')}"
+}
+
+android {
+  namespace "expo.modules.planetimeplanes"
+  ndkVersion rootProject.ext.ndkVersion
+  defaultConfig {
+    versionCode 1
+    versionName "0.1.0"
+    externalNativeBuild {
+      cmake {
+        arguments '-DANDROID_STL=c++_shared'
+        abiFilters(*(rootProject.findProperty('reactNativeArchitectures') ?: 'armeabi-v7a,arm64-v8a,x86,x86_64').split(','))
+      }
+    }
+  }
+  buildFeatures {
+    prefab true
+  }
+  externalNativeBuild {
+    cmake {
+      path 'CMakeLists.txt'
+    }
+  }
+  packagingOptions {
+    // The app has them from MapLibre and React Native.
+    jniLibs.excludes += ['**/libmaplibre.so', '**/libc++_shared.so']
+  }
+  lintOptions {
+    abortOnError false
+  }
+}
+
+dependencies {
+  implementation mapLibre()
+}

@@ -799,15 +799,7 @@
      14
     ],
     "text-max-width": 8,
-    "text-padding": 6,
-    "symbol-sort-key": [
-     "coalesce",
-     [
-      "get",
-      "rank"
-     ],
-     99
-    ]
+    "text-padding": 6
    },
    "paint": {
     "text-color": "#6f7f8b",
@@ -873,15 +865,7 @@
      17
     ],
     "text-max-width": 8,
-    "text-padding": 6,
-    "symbol-sort-key": [
-     "coalesce",
-     [
-      "get",
-      "rank"
-     ],
-     99
-    ]
+    "text-padding": 6
    },
    "paint": {
     "text-color": "#6f7f8b",
@@ -950,15 +934,7 @@
      22
     ],
     "text-max-width": 8,
-    "text-padding": 6,
-    "symbol-sort-key": [
-     "coalesce",
-     [
-      "get",
-      "rank"
-     ],
-     99
-    ]
+    "text-padding": 6
    },
    "paint": {
     "text-color": "#43525e",
@@ -1025,14 +1001,6 @@
     ],
     "text-max-width": 8,
     "text-padding": 6,
-    "symbol-sort-key": [
-     "coalesce",
-     [
-      "get",
-      "rank"
-     ],
-     99
-    ],
     "text-transform": "uppercase",
     "text-letter-spacing": 0.12
    },
@@ -1100,14 +1068,6 @@
     ],
     "text-max-width": 8,
     "text-padding": 6,
-    "symbol-sort-key": [
-     "coalesce",
-     [
-      "get",
-      "rank"
-     ],
-     99
-    ],
     "text-letter-spacing": 0.04
    },
    "paint": {
@@ -1191,11 +1151,7 @@
      0
     ],
     "text-optional": true,
-    "text-letter-spacing": 0.03,
-    "symbol-sort-key": [
-     "get",
-     "rank"
-    ]
+    "text-letter-spacing": 0.03
    },
    "paint": {
     "text-color": "#4b5b67",

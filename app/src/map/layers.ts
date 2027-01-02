@@ -19,10 +19,25 @@ interface Look {
   label: string | null;
   callsigns: boolean;
   altitudeColors: boolean;
+  /** The phones draw the aircraft in a layer of their own: modules/planetime-planes. */
+  planesElsewhere?: boolean;
 }
 
+/** How large an aircraft is at which zoom, and how far its halo reaches. */
+export const PLANE_SIZES: [zoom: number, size: number][] = [
+  [3, 0.3],
+  [5, 0.42],
+  [7, 0.62],
+  [9, 0.75],
+  [13, 1],
+];
+export const PLANE_HALO = 1.25;
+/** From here on there is room for call signs. */
+export const NAMES_FROM = 8;
+
 /** How everything that flies is drawn. The phones and the web page share it, so they can't drift apart. */
-export function skyLayers({ palette, label, callsigns, altitudeColors }: Look): SkyLayer[] {
+export function skyLayers(look: Look): SkyLayer[] {
+  const { palette, label, callsigns, altitudeColors } = look;
   const byAltitude = altitudeColor(palette);
   const trail: LineLayerSpecification['paint'] = {
     'line-color': altitudeColors ? byAltitude : palette.accent,
@@ -39,7 +54,7 @@ export function skyLayers({ palette, label, callsigns, altitudeColors }: Look): 
     'icon-ignore-placement': true,
   } satisfies SymbolLayerSpecification['layout'];
 
-  return [
+  const all: SkyLayer[] = [
     { id: 'unseen', source: 'unseen', type: 'line', layout: round, paint: unseen },
     {
       id: 'ahead',
@@ -92,34 +107,20 @@ export function skyLayers({ palette, label, callsigns, altitudeColors }: Look): 
       type: 'symbol',
       layout: {
         ...placed,
-        'icon-size': [
-          'interpolate',
-          ['linear'],
-          ['zoom'],
-          3,
-          0.3,
-          5,
-          0.42,
-          7,
-          0.62,
-          9,
-          0.75,
-          13,
-          1,
-        ],
+        'icon-size': ['interpolate', ['linear'], ['zoom'], ...PLANE_SIZES.flat()],
       },
       paint: {
         'icon-color': altitudeColors ? byAltitude : palette.plane,
         'icon-opacity': ['get', 'opacity'],
         'icon-halo-color': palette.halo,
-        'icon-halo-width': 1.25,
+        'icon-halo-width': PLANE_HALO,
       },
     },
     {
       id: 'traffic-names',
       source: 'traffic',
       type: 'symbol',
-      minzoom: 8,
+      minzoom: NAMES_FROM,
       layout: {
         visibility: callsigns ? 'visible' : 'none',
         'text-field': ['get', 'name'],
@@ -127,8 +128,8 @@ export function skyLayers({ palette, label, callsigns, altitudeColors }: Look): 
         'text-size': 11,
         'text-anchor': 'top',
         'text-offset': [0, 1.5],
+        // No symbol-sort-key: each key would be drawn on its own. The data comes with the highest aircraft first.
         'text-optional': true,
-        'symbol-sort-key': ['get', 'order'],
       },
       paint: {
         'text-color': palette.label,
@@ -171,4 +172,5 @@ export function skyLayers({ palette, label, callsigns, altitudeColors }: Look): 
       paint: { 'text-color': palette.onAccent },
     },
   ];
+  return look.planesElsewhere ? all.filter((layer) => layer.id !== 'traffic') : all;
 }

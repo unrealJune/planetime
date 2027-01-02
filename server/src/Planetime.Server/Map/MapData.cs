@@ -25,7 +25,8 @@ public sealed record PackedDocument(byte[] Plain, byte[] Gzip, byte[] Brotli, st
 /// <summary>Airports and runways as GeoJSON for the map.</summary>
 public sealed class MapData(Airports airports)
 {
-    private readonly Lazy<PackedDocument> _airports = new(() => Collection(airports.All, writer: (json, airport) =>
+    // Where names are too close to each other, the map keeps the one that comes first.
+    private readonly Lazy<PackedDocument> _airports = new(() => Collection(airports.All.OrderBy(airport => airport.Rank), writer: (json, airport) =>
     {
         json.WriteString("type", "Point");
         json.WritePropertyName("coordinates");

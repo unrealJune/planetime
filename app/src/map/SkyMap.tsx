@@ -20,10 +20,13 @@ import { useMapPalette } from './palette';
 import { setBearing } from './bearing';
 import { Here } from './Here';
 import { FIRST_VIEW, FURTHEST_OUT, type SkyMapProps } from './mapProps';
+import { attachPlanes } from './planes';
 import { mapProblem } from './problems';
 import { Traffic } from './Traffic';
 
 const CHECK_MS = 1500;
+/** How far from an aircraft a tap may be and still mean it, in points. */
+const FINGER = 24;
 
 LogManager.onLog(({ level, message }) => {
   if (level === 'error' || level === 'warn') mapProblem(level, message);
@@ -54,6 +57,17 @@ export function SkyMap({
   const [start] = useState(() => lastView.get() ?? FIRST_VIEW);
   const [look] = useState(() => new Look(start.zoom, start.center[1]));
   const at = useRef<Stance>({ center: start.center as Position, zoom: start.zoom, bearing: 0 });
+
+  /** The aircraft nearest to a tap, if it is near enough to be meant. */
+  const aircraftAt = (spot: Position): string | null => {
+    let [hex, nearest]: [string | null, number] = [null, FINGER];
+    for (const { aircraft, position } of glide.all(serverNow())) {
+      if (aircraft.onGround && !ground) continue;
+      const off = pointsBetween(spot, position, at.current.zoom);
+      if (off < nearest) [hex, nearest] = [aircraft.hex, off];
+    }
+    return hex;
+  };
 
   const padding = { top: insets.top + HEADROOM, left: 24, right: 24, bottom: covered + 32 };
 
@@ -127,7 +141,8 @@ export function SkyMap({
         attribution={false}
         // The controls have their own.
         compass={false}
-        onPress={() => onSelect(null)}
+        onDidFinishLoadingStyle={attachPlanes}
+        onPress={({ nativeEvent }) => onSelect(aircraftAt(nativeEvent.lngLat as Position))}
         onRegionWillChange={({ nativeEvent }) => {
           if (nativeEvent.userInteraction) look.hold();
         }}
@@ -170,7 +185,6 @@ export function SkyMap({
           ground={ground}
           callsigns={callsigns}
           altitudeColors={altitudeColors}
-          onSelect={onSelect}
         />
       </MapView>
       {/* Their licenses ask for it, and ask that it can be seen. */}

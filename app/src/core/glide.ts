@@ -21,9 +21,9 @@ const DRIFT = 0.15;
 /** A guess may be a long way off, and it is the same aircraft all the same. */
 const GUESS_DRIFT = 4;
 /** A guess looks like one. */
-const GUESS_FRESHNESS = 0.55;
+export const GUESS_FRESHNESS = 0.55;
 
-interface Flyer {
+export interface Flyer {
   fix: Aircraft;
   /** Drawn minus true, at `fixedAt`. Decays to nothing. */
   dLon: number;
@@ -129,6 +129,11 @@ export class Glide {
         drawn.push(this.at(flyer, now));
     }
     return drawn;
+  }
+
+  /** Every aircraft as it is kept: for the layer on the phones, which flies them on by itself. */
+  *kept(): Iterable<Readonly<Flyer>> {
+    for (const flyer of this.flyers.values()) if (!flyer.gone) yield flyer;
   }
 
   clear() {

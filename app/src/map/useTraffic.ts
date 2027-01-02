@@ -8,7 +8,7 @@ import type { Look } from '@/core/look';
 import { pieces, wayBehind } from '@/core/path';
 import { serverNow } from '@/data/sky';
 
-import type { SkySource } from './layers';
+import { NAMES_FROM, type SkySource } from './layers';
 
 export interface TrafficProps {
   glide: Glide;
@@ -19,6 +19,9 @@ export interface TrafficProps {
   destination: Airport | null;
   ground: boolean;
   altitudeColors: boolean;
+  callsigns: boolean;
+  /** Something else draws the aircraft, and only call signs are needed from here. */
+  planesElsewhere?: boolean;
 }
 
 const EMPTY: GeoJSON.FeatureCollection = { type: 'FeatureCollection', features: [] };
@@ -48,8 +51,6 @@ function plane({ aircraft: a, position, track, freshness }: Drawn): GeoJSON.Feat
       track,
       alt: a.altitude ?? 0,
       opacity: a.onGround ? freshness * 0.6 : freshness,
-      // Collisions between labels: the higher aircraft keeps its name.
-      order: -(a.altitude ?? 0),
     },
     geometry: { type: 'Point', coordinates: [tidy(position[0]), tidy(position[1])] },
   };
@@ -77,6 +78,8 @@ const BLANK: Frame = { traffic: EMPTY, chosen: EMPTY, tip: EMPTY, ahead: EMPTY }
 /** Planes this far outside the view, as a part of it, are drawn as well, so that a pan doesn't run into nothing. */
 const MARGIN = 0.5;
 const SOONEST_MS = 66;
+/** With nothing to draw, only to notice when that changes. */
+const IDLE_MS = 2000;
 /** While the map is being moved it needs the time for itself, and nobody sees an aircraft creep. */
 const HELD_MS = [250, 600] as const;
 
@@ -102,22 +105,28 @@ export function useTraffic(props: TrafficProps): Record<SkySource, GeoJSON.Featu
 
   const draw = useEffectEvent(() => {
     const now = serverNow();
-    const others: GeoJSON.Feature[] = [];
-    for (const drawn of glide.all(now, look.bounds && grow(look.bounds, MARGIN))) {
-      if (drawn.aircraft.hex === selected) continue;
-      if (drawn.aircraft.onGround && !props.ground) continue;
-      others.push(plane(drawn));
+    const names = props.callsigns && look.zoom >= NAMES_FROM - 0.5;
+    const others: Drawn[] = [];
+    if (names || !props.planesElsewhere) {
+      for (const drawn of glide.all(now, look.bounds && grow(look.bounds, MARGIN))) {
+        if (drawn.aircraft.hex === selected) continue;
+        if (drawn.aircraft.onGround && !props.ground) continue;
+        others.push(drawn);
+      }
+      // Where names are too close to each other, the first one stays: that of the higher aircraft.
+      if (names) others.sort((a, b) => (b.aircraft.altitude ?? 0) - (a.aircraft.altitude ?? 0));
     }
+    const traffic = others.length ? collection(others.map(plane)) : EMPTY;
     const me = selected ? glide.get(selected, now) : null;
     if (!me) {
-      setFrame({ ...BLANK, traffic: collection(others) });
+      setFrame(traffic === EMPTY ? BLANK : { ...BLANK, traffic });
       return;
     }
     const last = trail.at(-1);
     const to = props.destination;
     const flying = !me.aircraft.onGround && to != null;
     setFrame({
-      traffic: collection(others),
+      traffic,
       chosen: collection([plane(me)]),
       tip: last
         ? collection([
@@ -133,6 +142,11 @@ export function useTraffic(props: TrafficProps): Record<SkySource, GeoJSON.Featu
     });
   });
 
+  const idle = useEffectEvent(
+    () =>
+      !!props.planesElsewhere && !selected && !(props.callsigns && look.zoom >= NAMES_FROM - 0.5)
+  );
+
   useEffect(() => {
     let timer: ReturnType<typeof setTimeout> | undefined;
     let drawnAt = 0;
@@ -146,6 +160,7 @@ export function useTraffic(props: TrafficProps): Record<SkySource, GeoJSON.Featu
     const go = () => {
       draw();
       drawnAt = Date.now();
+      if (idle()) return plan(IDLE_MS);
       const every = frameInterval(look.zoom, look.lat);
       // A correction is flown in a second or so, and zoomed out the next redraw would be long after it.
       const corrected = newsAt + BLEND_MS - drawnAt;
@@ -171,7 +186,7 @@ export function useTraffic(props: TrafficProps): Record<SkySource, GeoJSON.Featu
       unwatch.forEach((stop) => stop());
       sub.remove();
     };
-  }, [glide, look, selected, trail, props.destination, props.ground]);
+  }, [glide, look, selected, trail, props.destination, props.ground, props.callsigns]);
 
   const behind = useMemo(() => {
     const { seen, unseen, open } = wayBehind(props.origin, trail);

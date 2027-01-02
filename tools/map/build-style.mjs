@@ -2,6 +2,8 @@
 //
 // The map is the quiet layer: it says where, and the aircraft say what. So it has few classes, low
 // contrast, no points of interest and no buildings, and it holds up when a source stops at zoom 10.
+// No layer has a symbol-sort-key: MapLibre draws every distinct key of every tile on its own, and a continent's names took
+// half of a phone's drawing thread. What comes first in the data wins a collision, and both tiles and airports come by rank.
 // __TOKENS__ are filled in by the server (src/Planetime.Server/Map).
 import fs from 'node:fs';
 import path from 'node:path';
@@ -41,7 +43,7 @@ function style(mode) {
     filter: ['all', is('class', ...classes), ...(extra.filter ? [extra.filter] : [])],
     layout: {
       'text-field': name, 'text-font': [font], 'text-size': size, 'text-max-width': 8, 'text-padding': 6,
-      'symbol-sort-key': ['coalesce', ['get', 'rank'], 99], ...extra.layout,
+      ...extra.layout,
     },
     paint: text(color),
   });
@@ -113,8 +115,7 @@ function style(mode) {
         layout: {
           'icon-image': `airport-${mode}`, 'icon-size': zoom(5, 0.75, 10, 1.1), 'icon-allow-overlap': false,
           'text-field': ['coalesce', ['get', 'iata'], ['get', 'icao']], 'text-font': ['Inter SemiBold'], 'text-size': zoom(5, 9.5, 10, 12.5),
-          'text-anchor': 'left', 'text-offset': [0.75, 0], 'text-optional': true, 'text-letter-spacing': 0.03,
-          'symbol-sort-key': ['get', 'rank'] },
+          'text-anchor': 'left', 'text-offset': [0.75, 0], 'text-optional': true, 'text-letter-spacing': 0.03 },
         paint: text(c.airport) },
     ],
   };

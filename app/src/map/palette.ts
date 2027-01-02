@@ -45,26 +45,35 @@ export function useMapPalette(): MapPalette {
   return theme === 'light' ? LIGHT : DARK;
 }
 
+const ALTITUDES = [0, 5000, 12_000, 22_000, 32_000, 42_000];
+
 /** Low is warm, high is cool: one ramp per map, each readable on its land and water. */
-export function altitudeColor({ dark }: MapPalette): ExpressionSpecification {
-  const stops = dark
+const ramp = ({ dark }: MapPalette) =>
+  dark
     ? ['#FF9F5A', '#FFD166', '#9BE564', '#4FD8EB', '#8FB4FF', '#D3A6FF']
     : ['#B34700', '#8A6100', '#2F7300', '#006B7D', '#2A55C4', '#7A35B8'];
+
+export function altitudeColor(palette: MapPalette): ExpressionSpecification {
+  const colors = ramp(palette);
   return [
     'interpolate',
     ['linear'],
     ['get', 'alt'],
-    0,
-    stops[0]!,
-    5000,
-    stops[1]!,
-    12_000,
-    stops[2]!,
-    22_000,
-    stops[3]!,
-    32_000,
-    stops[4]!,
-    42_000,
-    stops[5]!,
-  ];
+    ...ALTITUDES.flatMap((altitude, i) => [altitude, colors[i]!]),
+  ] as ExpressionSpecification;
 }
+
+/** The same ramp for one altitude, as 0xRRGGBB. */
+export function colorAt(palette: MapPalette, altitude: number): number {
+  const colors = ramp(palette).map(colorNumber);
+  const above = ALTITUDES.findIndex((each) => each > altitude);
+  if (above <= 0) return above < 0 ? colors.at(-1)! : colors[0]!;
+  const [from, to] = [ALTITUDES[above - 1]!, ALTITUDES[above]!];
+  const t = (altitude - from) / (to - from);
+  return [16, 8, 0].reduce((all, shift) => {
+    const [a, b] = [(colors[above - 1]! >> shift) & 255, (colors[above]! >> shift) & 255];
+    return all | (Math.round(a + (b - a) * t) << shift);
+  }, 0);
+}
+
+export const colorNumber = (hex: string) => parseInt(hex.slice(1), 16);
