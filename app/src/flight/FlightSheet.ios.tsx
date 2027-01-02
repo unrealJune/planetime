@@ -57,7 +57,7 @@ import { useTint } from '@/ui/tint';
 import { Logo } from './Logo';
 import type { FlightSheetProps } from './props';
 import { factsOf, legsOf, liveryWords, routeNoteOf } from './rows';
-import { RouteBoard, useBoardSize } from './RouteBoard';
+import { RouteBoard, useBoardSize, useTextRoom } from './RouteBoard';
 
 const secondary = foregroundStyle({ type: 'hierarchical', style: 'secondary' });
 const fill = frame({ maxWidth: Infinity });
@@ -77,7 +77,8 @@ export function FlightSheet(props: FlightSheetProps) {
   const accent = useTint();
   const hasRoute = detail?.flight?.origin != null || detail?.flight?.destination != null;
   const board = useBoardSize(MARGINS);
-  const small: PresentationDetent = { height: hasRoute ? SMALL + ROUTE + board.height : SMALL };
+  const base = SMALL + useTextRoom(hasRoute ? 124 : 92);
+  const small: PresentationDetent = { height: hasRoute ? base + ROUTE + board.height : base };
   const [large, setLarge] = useState(false);
   const { onCovered } = props;
   const insets = useSafeAreaInsets();

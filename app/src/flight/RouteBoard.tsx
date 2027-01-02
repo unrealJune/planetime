@@ -24,6 +24,12 @@ export function useBoardSize(margins: number) {
   return { width, height: Math.round((width * HEIGHT) / WIDTH) };
 }
 
+/** How much higher the small sheet has to be for larger text, when `lines` is the height of its lines at the usual size. */
+export function useTextRoom(lines: number) {
+  const { fontScale, height } = useWindowDimensions();
+  return Math.round(Math.min(Math.max(0, fontScale - 1) * lines, height * 0.2));
+}
+
 const picture = (svg: string) => ({ uri: `data:image/svg+xml;base64,${btoa(svg)}` });
 
 /**
