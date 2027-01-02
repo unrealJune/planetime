@@ -38,6 +38,9 @@ platform's controls, so it changes with the platform.
   has to look old.
 - An aircraft that nobody has reported for a while is where the server thinks it is, and is drawn fainter. Its sheet
   says "Estimated" and when it was last heard from. When a report comes, it flies over to where it really is.
+- The way flown is a solid line only where somebody saw it. What lies between, mostly oceans, is dotted, and the way
+  ahead is dashed: both are the shortest way, and not where it really goes.
+- A whole route fits on a phone, from Tokyo to London, between the search bar and the sheet.
 - The map turns with two fingers. A compass appears once it isn't facing north, and a tap faces it north again.
 
 ## Words
