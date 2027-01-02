@@ -8,8 +8,8 @@ using Planetime.Server.Swim;
 namespace Planetime.Server.Ways;
 
 /// <summary>
-/// Learns from every airline flight that is over which way it took, behind everybody's back. What came from OpenSky, what was
-/// guessed, and whoever isn't an airline are left out, and so is everybody whom a source leaves out.
+/// Learns from every airline flight that is over which way it took, behind everybody's back. What was guessed, and whoever
+/// isn't an airline are left out, and so is everybody whom a source leaves out.
 /// </summary>
 public sealed class Learner(
     KnownWays known, WaysFile file, Corridors corridors, CorridorsFile corridorsFile, AircraftStore store, Borders borders, IEnumerable<Feed> feeds, SwimClient swim, Routes routes, Airlines airlines, Airports airports,
@@ -125,10 +125,11 @@ public sealed class Learner(
         if (IsLearned(callsign, flight)) return;
 
         // It may have set out where our own service saw it.
-        if (_halves.TryGetValue(callsign, out var half) && half.Trail[^1].At < flight[0].At && flight[0].At - half.Trail[0].At < LongestFlight)
+        if (_halves.TryGetValue(callsign, out var half) && half.Trail[^1].At is var until && until < flight[^1].At && flight[0].At - half.Trail[0].At < LongestFlight)
         {
             _halves.Remove(callsign);
-            if (Learn(callsign, half.Leg, [.. half.Trail, .. flight])) return;
+            // Near the border both can have seen it.
+            if (Learn(callsign, half.Leg, [.. half.Trail, .. flight.SkipWhile(point => point.At <= until)])) return;
         }
 
         var stops = routes.IsAtHand(callsign) ? await routes.FindAsync(callsign, stopping) : null;

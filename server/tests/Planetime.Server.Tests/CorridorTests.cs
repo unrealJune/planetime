@@ -351,14 +351,14 @@ public sealed class CorridorTests : IDisposable
     }
 
     [Fact]
-    public async Task What_opensky_said_about_a_flight_is_never_learned()
+    public async Task What_opensky_saw_of_a_flight_counts_too()
     {
         using var app = App();
         var store = app.Services.GetRequiredService<AircraftStore>();
         store.KeepFinished = true;
         var flight = Fly(Bend, everyMinutes: 3, began: app.Clock.Ms);
         var half = flight.Count / 2;
-        foreach (var point in flight[half..])
+        foreach (var point in flight[half..].Append(new TrailPoint(flight[^1].Lon, flight[^1].Lat, 3_000, flight[^1].At + 60_000)))
         {
             app.Clock.Now = DateTimeOffset.FromUnixTimeMilliseconds(point.At);
             store.Apply([new Aircraft { Hex = "3c4b26", Callsign = "AUA77", Shape = "jet", Lat = point.Lat, Lon = point.Lon, Track = 90, Speed = 480, Altitude = point.Altitude, PositionAt = point.At }], point.At);
@@ -366,7 +366,10 @@ public sealed class CorridorTests : IDisposable
         }
         app.Clock.Pass(TimeSpan.FromMinutes(16));
         await LearnerOf(app).StepAsync(Cancel);
-        Assert.Equal(0, CorridorsOf(app).Count);
+        // Also where only they saw it.
+        Assert.Contains(CorridorsOf(app).All, knot => knot.Lon < flight[half / 2].Lon);
+        Assert.Contains(CorridorsOf(app).All, knot => knot.Lon > flight[half].Lon + 1);
+        Assert.All(CorridorsOf(app).All, knot => Assert.InRange(knot.Flights, 0.9, 1));
     }
 
     [Fact]

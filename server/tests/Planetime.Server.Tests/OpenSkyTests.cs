@@ -172,4 +172,26 @@ public sealed class OpenSkyTests
         Assert.Equal(points, read.Count);
         if (points == 2) Assert.Equal(new TrailPoint(3, 50, 34_000, 400_000), read[1]);
     }
+
+    [Theory]
+    // They leave out what is straight and level.
+    [InlineData(15, 35_000, 35_000, 2)]
+    [InlineData(9, 35_000, 35_200, 1)]
+    // Nothing is left out here, and there nobody saw it.
+    [InlineData(4, 35_000, 35_000, 0)]
+    [InlineData(40, 35_000, 35_000, 0)]
+    [InlineData(15, 20_000, 35_000, 0)]
+    [InlineData(15, null, 35_000, 0)]
+    public void Long_straight_parts_are_filled_in(int minutes, int? from, int to, int more)
+    {
+        var filled = OpenSky.Fill([new(0, 50, from, 0), new(minutes / 8.0, 50, to, minutes * 60_000)]);
+        Assert.Equal(more + 2, filled.Count);
+        for (var i = 1; i < filled.Count; i++)
+        {
+            Assert.Equal(minutes * 60_000.0 / (more + 1), filled[i].At - filled[i - 1].At, 1.0);
+            Assert.Equal(minutes / 8.0 / (more + 1), filled[i].Lon - filled[i - 1].Lon, 0.01);
+            Assert.Equal(50, filled[i].Lat, 0.02);
+        }
+        Assert.Empty(OpenSky.Fill([]));
+    }
 }
