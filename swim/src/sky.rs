@@ -3,7 +3,8 @@
 use std::f64::consts::PI;
 
 use crate::hash::{Map, Set};
-use crate::news::{Feed, Filing, Fix, Hear, Sight, Status, Times, UNKNOWN};
+use crate::keep::{Flight, Kept};
+use crate::news::{self, Feed, Filing, Fix, Hear, Sight, Status, Times, UNKNOWN};
 use crate::tail;
 use crate::text::{Callsign, Code, Registration};
 use crate::xml;
@@ -13,17 +14,17 @@ const MINUTE: i64 = 60 * SECOND;
 const HOUR: i64 = 60 * MINUTE;
 
 /// An aircraft nobody has heard for this long has landed or left.
-const GONE: i64 = 10 * MINUTE;
+pub(crate) const GONE: i64 = 10 * MINUTE;
 /// A source's own name for an aircraft is forgotten after this.
 const STALE: i64 = 30 * MINUTE;
 /// No fix may claim to be from later than now, but clocks differ.
-const EARLY: i64 = 15 * SECOND;
+pub(crate) const EARLY: i64 = 15 * SECOND;
 /// A backlog is not news.
 const LATE: i64 = 5 * MINUTE;
-const MOST_AIRCRAFT: usize = 60_000;
+pub(crate) const MOST_AIRCRAFT: usize = 60_000;
 const MOST_FLIGHTS: usize = 200_000;
-const MOST_POINTS: usize = 500;
-const LONGEST_ROUTE: usize = 2_000;
+pub(crate) const MOST_POINTS: usize = 500;
+pub(crate) const LONGEST_ROUTE: usize = 2_000;
 
 /// A place in the list that knows when somebody else has taken it.
 #[derive(Clone, Copy, PartialEq, Eq, Debug)]
@@ -32,7 +33,7 @@ struct Seat {
     turn: u32,
 }
 
-#[derive(Clone, Copy, Debug)]
+#[derive(Clone, Copy, PartialEq, Eq, Debug)]
 #[repr(C)]
 pub struct Point {
     /// Seconds since 1970.
@@ -66,15 +67,15 @@ struct Plane {
 
 #[derive(Clone, Debug)]
 pub struct Plan {
-    key: u64,
+    pub(crate) key: u64,
     pub at: i64,
     /// When traffic flow last said something: its gate times are not to be replaced with runway times.
-    flow_at: i64,
-    route_hash: u64,
+    pub(crate) flow_at: i64,
+    pub(crate) route_hash: u64,
     pub status: Status,
     pub registration: Registration,
-    address: u32,
-    kind: Code,
+    pub(crate) address: u32,
+    pub(crate) kind: Code,
     pub origin: Code,
     pub destination: Code,
     pub departure: Times,
@@ -490,6 +491,88 @@ impl Sky {
         });
     }
 
+    // ---- Over a restart ----
+
+    /// The flights in the air, or just landed, with their trails and plans. A copy, so that nobody has to wait while it is
+    /// written down.
+    pub fn keep(&self, now: i64) -> Kept {
+        let worth = |(&callsign, &seat): (&Callsign, &Seat)| {
+            let plane = &self.planes[self.seated(seat)? as usize];
+            let Aircraft { registration, address, .. } = plane.now;
+            // Before it takes off, it has been nowhere yet.
+            let flew = plane.trail.iter().any(|point| point.altitude != 0);
+            let known = plane.now.callsign == callsign && self.visible.allows(callsign, registration, address);
+            if !flew || !known || plane.now.fix.at < now - GONE {
+                return None;
+            }
+            // Another plan may be all that says who this is. It is not kept, and who is on the next list could then hide
+            // behind the callsign.
+            let plan = self.plan_of(plane);
+            let named = |plan: &Plan| plan.registration.or(tail::registration(plan.address)).is_some();
+            let unsaid = registration.is_none()
+                && !plan.is_some_and(named)
+                && self.flights.get(&callsign).is_some_and(|plans| plans.iter().any(named));
+            (!unsaid).then_some((plane, plan))
+        };
+        let mut flights: Vec<(&Plane, Option<&Plan>)> = self.by_callsign.iter().filter_map(worth).collect();
+        // Should two turn out to be one aircraft when they are read again, then it is the later flight that stays.
+        flights.sort_unstable_by_key(|(plane, _)| plane.now.fix.at);
+        let mut kept = Kept {
+            at: now,
+            flights: Vec::with_capacity(flights.len()),
+            trails: Vec::with_capacity(flights.iter().map(|(plane, _)| plane.trail.len()).sum()),
+        };
+        for (plane, plan) in flights {
+            kept.trails.extend_from_slice(&plane.trail);
+            kept.flights.push(Flight { now: plane.now, plan: plan.cloned(), points: plane.trail.len() });
+        }
+        kept
+    }
+
+    /// The plan of the flight that left this trail: neither that of the one before, nor of the next.
+    fn plan_of(&self, plane: &Plane) -> Option<&Plan> {
+        let (Aircraft { callsign, address, .. }, began) = (plane.now, plane.trail.first()?.at as i64 * SECOND);
+        let leaves = |plan: &Plan| first([plan.departure.actual, plan.departure.estimated, plan.departure.scheduled, 0]);
+        let fits = |plan: &&Plan| {
+            (plan.address == 0 || address == 0 || plan.address == address)
+                && leaves(plan) < began + HOUR / 2
+                && (plan.arrival.actual == 0 || plan.arrival.actual >= began)
+                && self.visible.allows(callsign, plan.registration, plan.address)
+        };
+        self.flights.get(&callsign)?.iter().filter(fits).min_by_key(|plan| (first([leaves(plan), plan.at, 0, 0]) - began).abs())
+    }
+
+    /// Hears once more what was kept, each flight at its own time: whoever may not be shown anymore stays away as if all of
+    /// it were news, and whatever is over by now is forgotten.
+    pub fn recall(&mut self, kept: Kept, now: i64) {
+        let mut trails = &kept.trails[..];
+        for Flight { now: known, plan, points } in kept.flights {
+            let (trail, rest) = trails.split_at(points);
+            trails = rest;
+            self.now = known.fix.at;
+            if let Some(plan) = plan {
+                let mut filing = Filing::new(known.feed);
+                (filing.key, filing.at, filing.callsign) = (plan.key, plan.at, known.callsign);
+                (filing.registration, filing.address) = (plan.registration, plan.address);
+                self.filing(&filing);
+                if let Some(plans) = self.flights.get_mut(&known.callsign) {
+                    *plans = vec![plan];
+                }
+            }
+            let mut sight = Sight::new(known.feed);
+            // No source calls it that, so from now on its address and its callsign say whose news it is.
+            sight.key = news::key(known.feed, [b"kept", known.callsign.bytes()]);
+            (sight.callsign, sight.registration, sight.address) = (known.callsign, known.registration, known.address);
+            (sight.kind, sight.squawk, sight.fix) = (known.kind, known.squawk, known.fix);
+            self.sight(&sight);
+            if let Some(slot) = self.by_callsign.get(&known.callsign).and_then(|&seat| self.seated(seat)) {
+                self.planes[slot as usize].trail = trail.to_vec();
+            }
+        }
+        self.counts = Counts::default();
+        self.tidy(now);
+    }
+
     // ---- Going out ----
 
     /// Every aircraft within `radius` nautical miles.
@@ -650,7 +733,7 @@ impl Plan {
             }
         }
         if !filing.route.is_empty() {
-            let hash = crate::news::key(Feed::EnRoute, [filing.route, b""]);
+            let hash = news::key(Feed::EnRoute, [filing.route, b""]);
             if hash != self.route_hash {
                 self.route_hash = hash;
                 self.route = Some(xml::plain(filing.route, LONGEST_ROUTE));

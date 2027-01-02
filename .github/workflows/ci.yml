@@ -136,7 +136,7 @@ jobs:
           cache-to: type=gha,mode=max,scope=swim
       - name: Look at the sky it makes
         run: |
-          docker run -d --name swim --read-only --cap-drop ALL --memory 64m -e SWIM_FAKE=7000 -p 8090:8090 planetime-swim
+          docker run -d --name swim --read-only --cap-drop ALL --memory 64m -e SWIM_FAKE=7000 -e SWIM_DATA=/data -v sky:/data -p 8090:8090 planetime-swim
           sleep 30
           curl -fsS localhost:8090/readyz
           curl -fsS localhost:8090/v2/point/39/-95/250 | jq -e '.total > 100'
@@ -145,6 +145,10 @@ jobs:
           # What Solace's library opens once it is there.
           docker export swim | tar t > files
           for need in libssl.so.3 libcrypto.so.3 libgcc_s.so.1 etc/ssl/certs/ca-certificates.crt; do grep -m1 "$need\$" files; done
+      - name: Its flights go on after a restart
+        run: |
+          docker restart swim && sleep 2
+          docker logs swim 2>&1 | grep -E '^[1-9][0-9]* flights go on from before'
       - name: Fetch a library as the chart does
         run: |
           # The chart's own script and image, with a stand-in for Solace's package.

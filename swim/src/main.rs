@@ -1,7 +1,10 @@
 //! Reads its settings from the environment, listens to the feeds and answers.
 
 use std::net::SocketAddr;
+use std::path::PathBuf;
 use std::sync::Arc;
+use std::sync::mpsc::{self, RecvTimeoutError};
+use std::thread::JoinHandle;
 use std::time::{Duration, Instant, SystemTime};
 
 use hyper::server::conn::http1;
@@ -10,12 +13,15 @@ use hyper_util::rt::{TokioIo, TokioTimer};
 use planetime_swim::fake::Fake;
 use planetime_swim::hash::Set;
 use planetime_swim::http::{Service, now};
+use planetime_swim::keep;
 use planetime_swim::sky::{Sky, Visible};
 use planetime_swim::solace::{self, Subscription};
 use planetime_swim::text::Callsign;
 use tokio::net::TcpListener;
 
 const TIDY: Duration = Duration::from_secs(30);
+/// Only a crash needs what is kept in between, and it is of use for ten minutes.
+const KEEP: Duration = Duration::from_secs(300);
 
 fn main() {
     if let Err(why) = run() {
@@ -45,7 +51,15 @@ fn run() -> Result<(), String> {
             Visible::Airlines
         }
     };
-    let service = Arc::new(Service::new(Sky::new(visible)));
+    let mut sky = Sky::new(visible);
+    let data = setting("SWIM_DATA").map(PathBuf::from);
+    if let Some(folder) = &data {
+        match keep::load(folder, &mut sky, now()) {
+            Ok(count) => eprintln!("{count} flights go on from before"),
+            Err(why) => eprintln!("What was kept in SWIM_DATA is not used: {why}"),
+        }
+    }
+    let service = Arc::new(Service::new(sky));
 
     if !subscriptions.is_empty() {
         solace::load(&setting("SWIM_SOLCLIENT").unwrap_or_else(|| "libsolclient.so.1".into()))?;
@@ -59,33 +73,55 @@ fn run() -> Result<(), String> {
         let service = service.clone();
         spawn("fake", move || pretend(count, &service));
     }
-    {
+    let (stop, stopped) = mpsc::channel::<()>();
+    let tidy = {
         let service = service.clone();
+        let keep = move |service: &Service| {
+            let Some(folder) = &data else { return };
+            let kept = service.sky().keep(now());
+            if let Err(error) = keep::save(folder, &kept) {
+                eprintln!("SWIM_DATA {}: {error}", folder.display());
+            }
+        };
         spawn("tidy", move || {
             let mut known = blocked.as_deref().and_then(changed);
-            loop {
-                std::thread::sleep(TIDY);
+            let mut kept = Instant::now();
+            while stopped.recv_timeout(TIDY) == Err(RecvTimeoutError::Timeout) {
                 service.sky().tidy(now());
                 // A new list comes every month, and has to count without anybody thinking of a restart.
-                let Some(path) = &blocked else { continue };
-                let latest = changed(path);
-                if latest != known {
+                let latest = blocked.as_deref().and_then(changed);
+                let mut due = kept.elapsed() >= KEEP;
+                if let Some(path) = &blocked
+                    && latest != known
+                {
                     known = latest;
                     match all_but(path) {
-                        Ok(visible) => service.sky().show(visible),
+                        Ok(visible) => {
+                            service.sky().show(visible);
+                            // Nor does anybody on it stay in the file.
+                            due = true;
+                        }
                         Err(why) => eprintln!("The list before stays: {why}"),
                     }
                 }
+                if due {
+                    keep(&service);
+                    kept = Instant::now();
+                }
             }
-        });
-    }
+            keep(&service);
+        })
+    };
 
     let runtime = tokio::runtime::Builder::new_current_thread().enable_all().build().map_err(|error| error.to_string())?;
-    runtime.block_on(serve(address, service)).map_err(|error| format!("{address}: {error}"))
+    let served = runtime.block_on(serve(address, service)).map_err(|error| format!("{address}: {error}"));
+    drop(stop);
+    _ = tidy.join();
+    served
 }
 
-fn spawn(name: &str, work: impl FnOnce() + Send + 'static) {
-    std::thread::Builder::new().name(name.into()).spawn(work).expect("a thread");
+fn spawn(name: &str, work: impl FnOnce() + Send + 'static) -> JoinHandle<()> {
+    std::thread::Builder::new().name(name.into()).spawn(work).expect("a thread")
 }
 
 fn changed(path: &str) -> Option<SystemTime> {
@@ -179,7 +215,8 @@ async fn stop() {
 
 /// A made-up sky at the pace of the real one: every flight every twelve seconds, and the other feeds in between.
 fn pretend(count: usize, service: &Service) {
-    let fake = Fake::new(count, now());
+    // Counted from the full hour, so that the same flights go on after a restart.
+    let fake = Fake::new(count, now() / 3_600_000 * 3_600_000);
     for index in 0..fake.len() {
         service.hear(fake.filed(index, now()).as_bytes(), now());
     }

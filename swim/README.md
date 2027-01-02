@@ -59,6 +59,7 @@ Then `Swim__Url=http://localhost:8090` in the server's environment puts that mad
 | `SWIM_<feed>_USER`, `_PASSWORD`, `_URL`, `_VPN` | the FAA's | Where one subscription differs |
 | `SWIM_<feed>_FLOWS` | `2` | How many messages may be on their way at once, in portions; 1 to 32 |
 | `SWIM_BLOCKED_FILE` | | One name to a line, or the first of several separated by commas |
+| `SWIM_DATA` | | A folder for what goes on after a restart: see below. Without it nothing is written |
 | `SWIM_SOLCLIENT` | `libsolclient.so.1` | Solace's library |
 | `SWIM_CERTIFICATES` | `/etc/ssl/certs` | Whom to trust |
 | `SWIM_LISTEN` | `127.0.0.1:8090` | In the image `0.0.0.0:8090`. There is no sign-in: keep it inside |
@@ -68,6 +69,22 @@ Behind a network policy, this has to reach port 55443 of the FAA's broker and po
 server has to reach port 8090 of this.
 
 Run only one. A queue gives each message to a single reader, so two would each know half of the sky.
+
+## Over a restart
+
+Nearly everything comes again by itself within a minute. What doesn't is where a flight has been, and its filed route,
+which is sent before it leaves. So with `SWIM_DATA` those are in a file, and every flight goes on where it was. The chart
+does that on a small volume of its own (`swim.persistence`), and Docker Compose on a volume, too.
+
+- **What is in it.** The flights in the air and those that have just landed, if they have a callsign and may be shown:
+  position, type, registration, track, and the plan of that very flight. That is under a kilobyte for each, and so less
+  than 1 MB for the 930 of a quiet evening.
+- **What is not.** Messages, other plans, flights that are over, and whoever may not be shown. Nothing adds up over time:
+  there is one file, `sky`, and each one replaces the one before.
+- **When.** It is written when this is told to stop, every five minutes in case it isn't, and when the list of blocked
+  aircraft changes. It is read once, at the start, if it is less than ten minutes old: that is when a silent aircraft is
+  forgotten, too. A file that is older, damaged or from another version is ignored, and the log says why.
+- **Who is blocked by then** doesn't come back. What is read goes the same way as news from the feeds, past the same list.
 
 ## What it answers
 
@@ -92,6 +109,9 @@ While nothing comes in, everything but the status answers 503: an old sky looks 
 | Find the 1,163 of 7,000 aircraft within 250 nm | 5.0 µs | |
 | Find them and write the whole answer | 46 µs | |
 | A flight's plan and path | 0.15 µs | |
+| Keep 1,000 flights in the air with 133 points each | 5 ms | 902 kB. The feeds wait for 0.1 ms of it; most is the disk |
+| Bring them back | 1.5 ms | |
+| The same with 6,000 | 14 ms, 10 ms | 5.5 MB. The feeds wait for 1.3 ms |
 
 ### With the real feeds
 

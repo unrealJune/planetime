@@ -86,6 +86,10 @@ spec:
             - name: SWIM_BLOCKED_FILE
               value: /blocked/blocked.txt
             {{- end }}
+            {{- if .Values.swim.persistence.enabled }}
+            - name: SWIM_DATA
+              value: /data
+            {{- end }}
           {{- if not $fake }}
           envFrom:
             - secretRef:
@@ -99,6 +103,10 @@ spec:
             - name: blocked
               mountPath: /blocked
               readOnly: true
+            {{- end }}
+            {{- if .Values.swim.persistence.enabled }}
+            - name: data
+              mountPath: /data
             {{- end }}
           # Not /readyz, which fails while a feed is silent: an outage of theirs must not stop an upgrade of ours.
           readinessProbe:
@@ -121,6 +129,11 @@ spec:
         - name: blocked
           secret:
             secretName: {{ . }}
+        {{- end }}
+        {{- if .Values.swim.persistence.enabled }}
+        - name: data
+          persistentVolumeClaim:
+            claimName: {{ .Values.swim.persistence.existingClaim | default $name }}
         {{- end }}
       {{- with .Values.nodeSelector }}
       nodeSelector:
@@ -147,4 +160,23 @@ spec:
     - name: http
       port: 8090
       targetPort: http
+{{- if and .Values.swim.persistence.enabled (not .Values.swim.persistence.existingClaim) }}
+---
+apiVersion: v1
+kind: PersistentVolumeClaim
+metadata:
+  name: {{ $name }}
+  labels:
+    app.kubernetes.io/name: {{ .Chart.Name }}-swim
+    app.kubernetes.io/instance: {{ .Release.Name }}
+spec:
+  accessModes:
+    - {{ .Values.swim.persistence.accessMode }}
+  {{- with .Values.swim.persistence.storageClass }}
+  storageClassName: {{ . }}
+  {{- end }}
+  resources:
+    requests:
+      storage: {{ .Values.swim.persistence.size }}
+{{- end }}
 {{- end }}
