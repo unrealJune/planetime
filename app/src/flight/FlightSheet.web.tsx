@@ -19,7 +19,12 @@ import { factsOf, legsOf, routeNoteOf } from './rows';
 
 /** An island beside the map, or over its lower edge in a narrow window, where it pulls up to full height. */
 export function FlightSheet(props: FlightSheetProps) {
-  const { open, aircraft, onCovered, onClose } = props;
+  const { open, onCovered, onClose } = props;
+  // The flight is already deselected while its island leaves, and an empty one couldn't.
+  const [last, setLast] = useState(props);
+  if (props.aircraft && (props.aircraft !== last.aircraft || props.detail !== last.detail))
+    setLast(props);
+  const { aircraft, detail, lost } = props.aircraft ? props : last;
   const { present, leaving, onAnimationEnd } = usePresence(open, props.onGone);
   const wide = useWide();
   /** The flight that has been pulled up to full height. The next one starts small again. */
@@ -83,10 +88,10 @@ export function FlightSheet(props: FlightSheetProps) {
           onClick={() => setLarge(!large)}
         />
         <div className="flight-head" {...grab}>
-          <Head {...props} aircraft={aircraft!} />
+          <Head {...props} aircraft={aircraft!} detail={detail} />
         </div>
         <div className="scroll">
-          <Body aircraft={aircraft!} detail={props.detail} lost={props.lost} />
+          <Body aircraft={aircraft!} detail={detail} lost={lost} />
         </div>
       </section>
     </div>

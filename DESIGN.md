@@ -19,7 +19,9 @@ platform's controls, so it changes with the platform.
 | Before iOS 26 | System material in place of glass | | |
 
 - **The map stays live** beside a small sheet. Nothing dims it, and a selected aircraft sits in the middle of
-  what is left uncovered.
+  what is left uncovered. It stays there while people zoom or turn the map, until they drag it away or close the flight.
+- **Search is always in reach.** Where an open flight covers its bar, a button takes its place.
+- **Back closes what is open**, on the web as well, and only then leaves.
 - **Motion is the platform's own.** Springs from the motion scheme on Android, system transitions on iOS.
   The web version stands still for people who ask for less motion.
 - **Glass is for controls that float over the map**, never for content, and never on top of more glass.

@@ -18,6 +18,7 @@ import { SearchSheet } from '@/search/SearchSheet';
 
 import { Controls } from './Controls';
 import { useSheets } from './sheets';
+import { useBack } from './useBack';
 
 const NO_TRAIL: TrailPoint[] = [];
 
@@ -113,6 +114,10 @@ export function SkyScreen() {
     map.current?.goTo([fix.coords.longitude, fix.coords.latitude], 9.5);
   };
 
+  useBack(sheets.coming != null && !linked, () =>
+    sheets.isOpen('flight') ? select(null) : sheets.show(null)
+  );
+
   const showAirport = (airport: Airport) => {
     setSelected(null);
     sheets.show(null);
@@ -147,7 +152,7 @@ export function SkyScreen() {
         dark={palette.dark}
         feed={feed}
         trouble={trouble}
-        searchable={sheets.showing == null}
+        search={sheets.showing == null ? 'bar' : sheets.showing === 'flight' ? 'button' : null}
         covered={covered}
         onSearch={() => sheets.show('search')}
         onOptions={() => sheets.show('options')}

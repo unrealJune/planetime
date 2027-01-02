@@ -52,7 +52,7 @@ export function Controls(props: ControlsProps) {
   return (
     <div className="pt" style={{ position: 'absolute', inset: 0, pointerEvents: 'none' }}>
       <div style={{ display: 'contents', pointerEvents: 'auto' }}>
-        {wide || props.searchable ? (
+        {wide || props.search === 'bar' ? (
           <button type="button" className="search-pill" onClick={props.onSearch}>
             <Icon name="search" />
             Flights, aircraft, airports
@@ -62,6 +62,9 @@ export function Controls(props: ControlsProps) {
 
         <div className="edge top">
           <Fab icon="tune" label="Map options" onClick={props.onOptions} />
+          {!wide && props.search === 'button' ? (
+            <Fab icon="search" label="Search" onClick={props.onSearch} />
+          ) : null}
           <Compass onNorth={props.onNorth} />
         </div>
 

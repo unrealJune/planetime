@@ -6,7 +6,8 @@ export interface ControlsProps {
   dark: boolean;
   feed: Feed | null;
   trouble: Trouble;
-  searchable: boolean;
+  /** A bar while only the map is there, a button beside an open flight, and nothing beside the search itself. */
+  search: 'bar' | 'button' | null;
   covered: number;
   onSearch: () => void;
   onOptions: () => void;
