@@ -25,10 +25,14 @@ public sealed partial class Search(AircraftStore store, LiveFeed feed, Airlines 
         var wanted = new Wanted(text, FlightNumbers.Callsigns(text, airlines));
         var hits = Known(wanted);
 
-        if (!hits.Exists(wanted.IsExactly) && wanted.Upstream is var (kind, value))
+        if (!hits.Exists(wanted.IsExactly) && wanted.Upstream.Any())
         {
             await Task.Delay(StillTyping, cancel);
-            if (await feed.LookUpAsync(kind, value, cancel)) hits = Known(wanted);
+            foreach (var (kind, value) in wanted.Upstream)
+            {
+                if (await feed.LookUpAsync(kind, value, cancel)) hits = Known(wanted);
+                if (hits.Exists(wanted.IsExactly)) break;
+            }
         }
 
         return new SearchAnswer([.. hits.Take(MaxAircraft).Select(Describe)], [.. airports.Search(text, MaxAirports)]);
@@ -74,13 +78,21 @@ public sealed partial class Search(AircraftStore store, LiveFeed feed, Airlines 
             || callsigns.Any(callsign => Starts(aircraft.Callsign, callsign))
             || (_plain.Length >= 4 && Starts(aircraft.Hex.ToUpperInvariant(), _plain));
 
-        /// <summary>The one lookup worth a request, when the text is a complete callsign, registration or address.</summary>
-        public (LookupKind, string)? Upstream =>
-            UsRegistration().IsMatch(_plain) ? (LookupKind.Registration, _plain)
-            : callsigns is [var callsign, ..] ? (LookupKind.Callsign, callsign)
-            : Address().IsMatch(_plain) && _plain.Any(char.IsAsciiDigit) ? (LookupKind.Hex, _plain.ToLowerInvariant())
-            : DashedRegistration().IsMatch(text) ? (LookupKind.Registration, text.ToUpperInvariant())
-            : null;
+        /// <summary>
+        /// The lookups worth a request, when the text is a complete callsign, registration or address. 7C788F is an
+        /// address and reads like a flight number, so there can be a second.
+        /// </summary>
+        public IEnumerable<(LookupKind Kind, string Value)> Upstream
+        {
+            get
+            {
+                if (UsRegistration().IsMatch(_plain)) yield return (LookupKind.Registration, _plain);
+                else if (callsigns is [var callsign, ..]) yield return (LookupKind.Callsign, callsign);
+                else if (DashedRegistration().IsMatch(text)) yield return (LookupKind.Registration, text.ToUpperInvariant());
+
+                if (Address().IsMatch(_plain) && _plain.Any(char.IsAsciiDigit)) yield return (LookupKind.Hex, _plain.ToLowerInvariant());
+            }
+        }
 
         private static string? Plain(string? registration) => registration?.Replace("-", "");
         private static bool Starts(string? value, string start) => start.Length > 0 && value?.StartsWith(start, StringComparison.Ordinal) == true;
