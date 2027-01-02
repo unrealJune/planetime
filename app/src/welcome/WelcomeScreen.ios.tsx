@@ -27,11 +27,11 @@ import {
   textInputAutocapitalization,
   tint,
 } from '@expo/ui/swift-ui/modifiers';
-import { StatusBar } from 'expo-status-bar';
 import { KeyboardAvoidingView, StyleSheet, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { GLASS } from '@/ui/glass';
+import { TopBar } from '@/ui/TopBar';
 
 import { Backdrop, Mark } from './Backdrop';
 import { useWelcome } from './useWelcome';
@@ -45,7 +45,7 @@ export function WelcomeScreen() {
   const signingIn = w.step === 'sign-in';
   return (
     <View style={styles.fill}>
-      <StatusBar style="light" />
+      <TopBar style="light" />
       <Backdrop />
       <KeyboardAvoidingView behavior="padding" style={styles.fill}>
         <Mark />

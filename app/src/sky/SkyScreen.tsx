@@ -1,7 +1,6 @@
 import * as Haptics from 'expo-haptics';
 import * as Location from 'expo-location';
 import { router, useLocalSearchParams } from 'expo-router';
-import { StatusBar } from 'expo-status-bar';
 import { useEffect, useEffectEvent, useRef, useState } from 'react';
 import { Linking, Platform, StyleSheet, useColorScheme, View } from 'react-native';
 
@@ -15,6 +14,7 @@ import type { SkyMapRef } from '@/map/mapProps';
 import { SkyMap } from '@/map/SkyMap';
 import { OptionsSheet } from '@/options/OptionsSheet';
 import { SearchSheet } from '@/search/SearchSheet';
+import { TopBar } from '@/ui/TopBar';
 
 import { Controls } from './Controls';
 import { useSheets } from './sheets';
@@ -131,7 +131,7 @@ export function SkyScreen() {
 
   return (
     <View style={[StyleSheet.absoluteFill, { backgroundColor: palette.land }]}>
-      <StatusBar style={behind ? 'light' : 'dark'} />
+      <TopBar style={behind ? 'light' : 'dark'} />
       <SkyMap
         ref={map}
         glide={glide}

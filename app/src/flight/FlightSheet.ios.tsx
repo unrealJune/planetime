@@ -60,7 +60,6 @@ import { factsOf, legsOf, liveryWords, routeNoteOf } from './rows';
 import { RouteBoard, useBoardSize, useTextRoom } from './RouteBoard';
 
 const secondary = foregroundStyle({ type: 'hierarchical', style: 'secondary' });
-const fill = frame({ maxWidth: Infinity });
 const card = background(
   { type: 'hierarchical', style: 'quinary' },
   shapes.roundedRectangle({ cornerRadius: 22 })
@@ -133,6 +132,14 @@ function Content({
   const emergency = emergencyOf(a);
   const note = routeNoteOf(detail);
   const legs = legsOf(detail);
+  const huge = useHugeText();
+  const figures = (
+    <>
+      <Stat label="Altitude" value={altitude(a.altitude, a.onGround, units)} figure={a.altitude} />
+      <Stat label="Speed" value={speed(a.speed, units)} figure={a.speed} />
+      <Stat label="Track" value={track(a.track)} figure={a.track} />
+    </>
+  );
 
   return (
     <VStack spacing={0} modifiers={[padding({ top: 22 })]}>
@@ -210,15 +217,15 @@ function Content({
 
           {hasRoute ? <Route detail={detail} /> : null}
 
-          <HStack spacing={0} modifiers={[padding({ vertical: 13, horizontal: 8 }), card]}>
-            <Stat
-              label="Altitude"
-              value={altitude(a.altitude, a.onGround, units)}
-              figure={a.altitude}
-            />
-            <Stat label="Speed" value={speed(a.speed, units)} figure={a.speed} />
-            <Stat label="Track" value={track(a.track)} figure={a.track} />
-          </HStack>
+          {huge ? (
+            <VStack spacing={12} modifiers={[padding({ vertical: 16, horizontal: 18 }), card]}>
+              {figures}
+            </VStack>
+          ) : (
+            <HStack spacing={0} modifiers={[padding({ vertical: 13, horizontal: 8 }), card]}>
+              {figures}
+            </HStack>
+          )}
 
           <Text modifiers={[font({ textStyle: 'footnote' }), secondary]}>
             {statusOf(a, detail, lost, serverNow())}
@@ -282,9 +289,17 @@ function Content({
   );
 }
 
+/** The text sizes that are for accessibility. Three things next to each other have no room at these. */
+const useHugeText = () => useWindowDimensions().fontScale > 1.4;
+
 function Stat({ label, value, figure }: { label: string; value: string; figure: number | null }) {
+  const alignment = useHugeText() ? 'leading' : 'center';
   return (
-    <VStack spacing={3} modifiers={[fill, accessibilityElement('combine')]}>
+    <VStack
+      alignment={alignment}
+      spacing={3}
+      modifiers={[frame({ maxWidth: Infinity, alignment }), accessibilityElement('combine')]}
+    >
       <Text modifiers={[font({ textStyle: 'footnote' }), secondary]}>{label}</Text>
       <Text
         modifiers={[
@@ -304,15 +319,25 @@ function Stat({ label, value, figure }: { label: string; value: string; figure: 
 
 function Route({ detail }: { detail: Detail | null }) {
   const size = useBoardSize(MARGINS);
+  const huge = useHugeText();
+  const names = (
+    <>
+      <AirportName airport={detail?.flight?.origin ?? null} side="leading" />
+      <AirportName airport={detail?.flight?.destination ?? null} side="trailing" />
+    </>
+  );
   return (
     <VStack spacing={8}>
       <RNHostView matchContents>
         <RouteBoard detail={detail} size={size} />
       </RNHostView>
-      <HStack alignment="top" spacing={8}>
-        <AirportName airport={detail?.flight?.origin ?? null} side="leading" />
-        <AirportName airport={detail?.flight?.destination ?? null} side="trailing" />
-      </HStack>
+      {huge ? (
+        <VStack spacing={4}>{names}</VStack>
+      ) : (
+        <HStack alignment="top" spacing={8}>
+          {names}
+        </HStack>
+      )}
     </VStack>
   );
 }
