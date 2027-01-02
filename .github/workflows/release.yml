@@ -1,6 +1,6 @@
 # Every push to main that passes CI becomes a release: a semver tag, multi-arch images at
 # ghcr.io/<owner>/planetime:<version> and planetime-swim:<version>, and the Helm chart at oci://ghcr.io/<owner>/charts/planetime
-# with the same version. Deployments follow the version with Flux image automation.
+# with the same version. Deployments follow the version with Flux image automation. The Android app hangs on the release.
 #
 # Version bump from Conventional Commit subjects since the last tag:
 #   "feat!:" / "BREAKING CHANGE" -> major, "feat:" -> minor, anything else -> patch.
@@ -117,11 +117,17 @@ jobs:
           echo "${{ secrets.GITHUB_TOKEN }}" | helm registry login ghcr.io -u "${{ github.actor }}" --password-stdin
           helm package deploy/helm/planetime --version "$VERSION" --app-version "$VERSION" -d dist-chart
           helm push "dist-chart/planetime-$VERSION.tgz" "oci://ghcr.io/$OWNER/charts"
+      # Built by the tests above, for the phones of the people who use this server.
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: planetime-android
+          path: dist-android
       - name: Tag and release
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         run: |
+          mv dist-android/app-release.apk planetime.apk
           git tag "v$VERSION" "$GITHUB_SHA"
           git push origin "v$VERSION"
-          gh release create "v$VERSION" --generate-notes --title "v$VERSION" \
+          gh release create "v$VERSION" planetime.apk --generate-notes --title "v$VERSION" \
             --notes "Image: \`ghcr.io/$OWNER/planetime:$VERSION\` · Chart: \`oci://ghcr.io/$OWNER/charts/planetime --version $VERSION\`"
