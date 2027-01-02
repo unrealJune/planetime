@@ -21,7 +21,7 @@ export function WelcomeScreen() {
         type="button"
         className="prominent"
         disabled={w.busy}
-        onClick={signingIn ? w.signIn : w.connect}
+        onClick={signingIn ? w.signIn : () => w.connect()}
       >
         {signingIn ? 'Sign in' : 'Try again'}
       </button>

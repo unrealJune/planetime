@@ -3,7 +3,6 @@ import {
   Column,
   FilledTonalIconButton,
   Icon,
-  LinearWavyProgressIndicator,
   RNHostView,
   Row,
   Shape,
@@ -13,9 +12,7 @@ import {
 import {
   clickable,
   fillMaxWidth,
-  height,
   padding,
-  rotate,
   verticalScroll,
   weight,
 } from '@expo/ui/jetpack-compose/modifiers';
@@ -38,17 +35,21 @@ import { StandardSheet } from '../../modules/planetime-sheet';
 import { Logo } from './Logo';
 import type { FlightSheetProps } from './props';
 import { factsOf, type Leg, legsOf, liveryWords, routeNoteOf } from './rows';
+import { RouteBoard, useBoardSize } from './RouteBoard';
 
-// Drag handle, heading, route and figures: what the small size shows, above the navigation bar.
-const SMALL_WITH_ROUTE = 314;
+const MARGINS = 32;
+// Drag handle, heading and figures: what the small size shows, above the navigation bar.
 const SMALL = 214;
+/** What a route adds to that, apart from its board. */
+const ROUTE = 66;
 
 /** One aircraft, in a standard bottom sheet: the map stays live beside it. */
 export function FlightSheet(props: FlightSheetProps) {
   const { aircraft, detail, onCovered } = props;
   const insets = useSafeAreaInsets();
   const hasRoute = detail?.flight?.origin != null || detail?.flight?.destination != null;
-  const small = hasRoute ? SMALL_WITH_ROUTE : SMALL;
+  const board = useBoardSize(MARGINS);
+  const small = hasRoute ? SMALL + ROUTE + board.height : SMALL;
   const [mounted, setMounted] = useState(false);
   if (props.open && !mounted) setMounted(true);
 
@@ -135,13 +136,7 @@ function Content({
         </Row>
       </Row>
 
-      {hasRoute ? (
-        <Route
-          origin={flight?.origin ?? null}
-          destination={flight?.destination ?? null}
-          detail={detail}
-        />
-      ) : null}
+      {hasRoute ? <Route detail={detail} /> : null}
 
       <Row horizontalArrangement={{ spacedBy: 2 }} modifiers={[fillMaxWidth()]}>
         {[
@@ -258,66 +253,21 @@ function LegTile({ leg }: { leg: Leg }) {
 }
 
 /** What has been flown is a wave, what is left is a line, and the aircraft is where they meet. */
-function Route({
-  origin,
-  destination,
-  detail,
-}: {
-  origin: Airport | null;
-  destination: Airport | null;
-  detail: Detail | null;
-}) {
-  const colors = useColors();
-  const progress = detail?.progress;
-  const flown = Math.max(0.03, Math.min(0.97, progress?.fraction ?? 0.5));
+function Route({ detail }: { detail: Detail | null }) {
+  const size = useBoardSize(MARGINS);
   return (
-    <Column verticalArrangement={{ spacedBy: 2 }} modifiers={[padding(4, 0, 4, 0)]}>
+    <Column verticalArrangement={{ spacedBy: 8 }}>
+      <RNHostView matchContents>
+        <RouteBoard detail={detail} size={size} />
+      </RNHostView>
       <Row
-        verticalAlignment="center"
-        horizontalArrangement={{ spacedBy: 12 }}
-        modifiers={[fillMaxWidth()]}
+        horizontalArrangement={{ spacedBy: 8 }}
+        modifiers={[fillMaxWidth(), padding(4, 0, 4, 0)]}
       >
-        <Code airport={origin} />
-        <Row
-          verticalAlignment="center"
-          horizontalArrangement={{ spacedBy: 4 }}
-          modifiers={[weight(1)]}
-        >
-          <LinearWavyProgressIndicator
-            progress={1}
-            stopSize={0}
-            color={colors.primary}
-            modifiers={[weight(flown)]}
-          />
-          <Icon source={symbols.flight} size={24} tint={colors.primary} modifiers={[rotate(90)]} />
-          <Surface
-            color={colors.outlineVariant}
-            shape={Shape.Pill({})}
-            modifiers={[weight(1 - flown), height(4)]}
-          >
-            <Box />
-          </Surface>
-        </Row>
-        <Code airport={destination} />
-      </Row>
-      <Row horizontalArrangement={{ spacedBy: 8 }} modifiers={[fillMaxWidth()]}>
-        <AirportName airport={origin} align="start" />
-        <AirportName airport={destination} align="end" />
+        <AirportName airport={detail?.flight?.origin ?? null} align="start" />
+        <AirportName airport={detail?.flight?.destination ?? null} align="end" />
       </Row>
     </Column>
-  );
-}
-
-function Code({ airport }: { airport: Airport | null }) {
-  const colors = useColors();
-  return (
-    <Text
-      style={{ typography: 'headlineLarge', fontWeight: '700' }}
-      color={airport ? colors.onSurface : colors.outline}
-      maxLines={1}
-    >
-      {airport ? (airport.iata ?? airport.icao) : '–––'}
-    </Text>
   );
 }
 

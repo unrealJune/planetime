@@ -1,4 +1,4 @@
-import { type Board, routeBoard, ROWS, textBoard } from './flipdot';
+import { type Board, boardSvg, PAINT, routeBoard, ROWS, textBoard } from './flipdot';
 import type { Aircraft } from './api';
 import { emergencyOf, statusOf, timeOf } from './describe';
 import { boundsOf, distanceNm, greatCircle, grow, project, turn } from './geo';
@@ -290,6 +290,14 @@ describe('flip-dot board', () => {
   it('draws the way flown solid and the rest dotted', () => {
     const middle = art(routeBoard('MCO', 'CVG', 0.5))[3]!;
     expect(middle.slice(19, 44)).toBe('########.#######..-.-.-.-');
+  });
+
+  it('is a picture with every lit dot in it once, in a few shapes', () => {
+    const board = routeBoard('MCO', 'CVG', 0.5);
+    const lit = boardSvg(board, PAINT.shore, 'lit');
+    expect(lit.match(/M[\d.]+ [\d.]+h4v4h-4z/g)).toHaveLength(board.dots.length);
+    expect(lit.match(/<path/g)!.length).toBeLessThanOrEqual(2 * PAINT.shore.ramp.length);
+    expect(boardSvg(board, PAINT.shore, 'face').match(/h4v4h-4z/g)).toHaveLength(ROWS * board.cols);
   });
 
   it('writes letters', () => {

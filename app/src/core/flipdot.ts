@@ -60,6 +60,80 @@ export interface Board {
   dots: Dot[];
 }
 
+/** What it is made of, in points: how far apart the dots are, how large, and the face around them. */
+export const CELL = 5.4;
+export const DOT = 4;
+export const PAD = 11;
+
+export const sizeOf = ({ cols }: Board) => ({
+  width: PAD * 2 + (cols - 1) * CELL + DOT,
+  height: PAD * 2 + (ROWS - 1) * CELL + DOT,
+});
+
+export interface Paint {
+  face: string;
+  off: string;
+  /** From the first column to the last. */
+  ramp: readonly string[];
+}
+
+/** Shoreline's night board, and its print for paper. */
+export const PAINT: Record<'shore' | 'paper', Paint> = {
+  shore: {
+    face: '#0d0d0d',
+    off: '#191919',
+    ramp: ['#66a6d9', '#80bfe6', '#94d1e0', '#a6ded1', '#bfe8d9', '#e0f0e8', '#f2f6f2'],
+  },
+  paper: {
+    face: '#e3eaee',
+    off: '#d2dce2',
+    ramp: ['#1a7086', '#166275', '#135566', '#124a5e', '#143f55', '#17344a', '#1a2b3d'],
+  },
+};
+
+/** Shifts a dot up or down the ramp by less than a step, so the steps don't show as bands. */
+const BAYER = [
+  [0, 8, 2, 10],
+  [12, 4, 14, 6],
+  [3, 11, 1, 9],
+  [15, 7, 13, 5],
+];
+
+export function colorOf({ col, row }: Dot, cols: number, ramp: readonly string[]): string {
+  const jitter = (BAYER[row % 4]![col % 4]! + 0.5) / 16 - 0.5;
+  const step = Math.round((col / (cols - 1)) * (ramp.length - 1) + jitter);
+  return ramp[Math.max(0, Math.min(ramp.length - 1, step))]!;
+}
+
+/**
+ * The board as an SVG: its face with every dot dark, or only the lit dots. All dots of one color are one shape, which
+ * makes it a dozen shapes and not hundreds.
+ */
+export function boardSvg(board: Board, paint: Paint, part: 'face' | 'lit', scale = 3): string {
+  const { width, height } = sizeOf(board);
+  const at = (n: number) => Math.round((PAD + n * CELL) * 100) / 100;
+  const shape = (dots: readonly Dot[], color: string, dim?: boolean) =>
+    `<path fill="${color}"${dim ? ' fill-opacity="0.5"' : ''} d="${dots
+      .map(({ col, row }) => `M${at(col)} ${at(row)}h${DOT}v${DOT}h-${DOT}z`)
+      .join('')}"/>`;
+  let shapes: string;
+  if (part === 'face') {
+    const every = Array.from({ length: ROWS * board.cols }, (_, i) => ({
+      col: i % board.cols,
+      row: Math.floor(i / board.cols),
+    }));
+    shapes = `<path fill="${paint.face}" d="M0 0h${width}v${height}h-${width}z"/>${shape(every, paint.off)}`;
+  } else {
+    const alike = new Map<string, Dot[]>();
+    for (const dot of board.dots) {
+      const key = `${colorOf(dot, board.cols, paint.ramp)}${dot.dim ? ' dim' : ''}`;
+      alike.set(key, [...(alike.get(key) ?? []), dot]);
+    }
+    shapes = [...alike].map(([key, dots]) => shape(dots, key.slice(0, 7), dots[0]!.dim)).join('');
+  }
+  return `<svg xmlns="http://www.w3.org/2000/svg" width="${width * scale}" height="${height * scale}" viewBox="0 0 ${width} ${height}">${shapes}</svg>`;
+}
+
 const widthOf = (text: string) => Math.max(0, text.length * LETTER_STEP - 1);
 
 function draw(glyph: readonly number[], width: number, at: number): Dot[] {

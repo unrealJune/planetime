@@ -80,7 +80,7 @@ export function WelcomeScreen() {
                   textInputAutocapitalization('never'),
                   autocorrectionDisabled(),
                   submitLabel('go'),
-                  onSubmit(w.connect),
+                  onSubmit(() => w.connect(text.get())),
                   font({ textStyle: 'body' }),
                   padding({ horizontal: 20, vertical: 16 }),
                   background({ type: 'material', material: 'ultraThin' }, shapes.capsule()),
@@ -102,7 +102,7 @@ export function WelcomeScreen() {
 
             <VStack spacing={6}>
               <Button
-                onPress={signingIn ? w.signIn : w.connect}
+                onPress={signingIn ? w.signIn : () => w.connect(text.get())}
                 modifiers={[
                   buttonStyle(GLASS ? 'glassProminent' : 'borderedProminent'),
                   buttonBorderShape('capsule'),

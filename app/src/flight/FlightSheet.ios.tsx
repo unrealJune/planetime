@@ -1,7 +1,6 @@
 import {
   BottomSheet,
   Button,
-  Capsule,
   Divider,
   Group,
   Host,
@@ -30,7 +29,6 @@ import {
   monospacedDigit,
   multilineTextAlignment,
   offset,
-  onGeometryChange,
   padding,
   presentationBackgroundInteraction,
   type PresentationDetent,
@@ -59,24 +57,27 @@ import { useTint } from '@/ui/tint';
 import { Logo } from './Logo';
 import type { FlightSheetProps } from './props';
 import { factsOf, legsOf, liveryWords, routeNoteOf } from './rows';
+import { RouteBoard, useBoardSize } from './RouteBoard';
 
 const secondary = foregroundStyle({ type: 'hierarchical', style: 'secondary' });
-const tertiary = foregroundStyle({ type: 'hierarchical', style: 'tertiary' });
 const fill = frame({ maxWidth: Infinity });
 const card = background(
   { type: 'hierarchical', style: 'quinary' },
   shapes.roundedRectangle({ cornerRadius: 22 })
 );
 
-const SMALL_WITH_ROUTE = 262;
+const MARGINS = 40;
 const SMALL = 179;
+/** What a route adds to that, apart from its board. */
+const ROUTE = 52;
 
 /** One aircraft. Small, it is a card over the live map; pulled up, everything known about it. */
 export function FlightSheet(props: FlightSheetProps) {
   const { aircraft, detail } = props;
   const accent = useTint();
   const hasRoute = detail?.flight?.origin != null || detail?.flight?.destination != null;
-  const small: PresentationDetent = { height: hasRoute ? SMALL_WITH_ROUTE : SMALL };
+  const board = useBoardSize(MARGINS);
+  const small: PresentationDetent = { height: hasRoute ? SMALL + ROUTE + board.height : SMALL };
   const [large, setLarge] = useState(false);
   const { onCovered } = props;
   const insets = useSafeAreaInsets();
@@ -206,13 +207,7 @@ function Content({
             </HStack>
           ) : null}
 
-          {hasRoute ? (
-            <Route
-              origin={flight?.origin ?? null}
-              destination={flight?.destination ?? null}
-              detail={detail}
-            />
-          ) : null}
+          {hasRoute ? <Route detail={detail} /> : null}
 
           <HStack spacing={0} modifiers={[padding({ vertical: 13, horizontal: 8 }), card]}>
             <Stat
@@ -306,72 +301,18 @@ function Stat({ label, value, figure }: { label: string; value: string; figure: 
   );
 }
 
-const GLYPH = 22;
-
-function Route({
-  origin,
-  destination,
-  detail,
-}: {
-  origin: Airport | null;
-  destination: Airport | null;
-  detail: Detail | null;
-}) {
-  const [width, setWidth] = useState(0);
-  const progress = detail?.progress;
-  const fraction = Math.max(0, Math.min(1, progress?.fraction ?? 0.5));
-  const room = Math.max(0, width - GLYPH);
+function Route({ detail }: { detail: Detail | null }) {
+  const size = useBoardSize(MARGINS);
   return (
-    <VStack spacing={2}>
-      <HStack spacing={14}>
-        <Code airport={origin} />
-        {/* The aircraft sits as far along the line as it is along the flight. */}
-        <VStack
-          modifiers={[
-            fill,
-            frame({ height: 30 }),
-            onGeometryChange((f) => setWidth(Math.round(f.width))),
-          ]}
-        >
-          <HStack spacing={0} modifiers={[frame({ height: 30 })]}>
-            <Capsule
-              modifiers={[
-                foregroundStyle({ type: 'hierarchical', style: 'primary' }),
-                frame({ width: room * fraction, height: 2 }),
-              ]}
-            />
-            <Glyph
-              systemName="airplane"
-              modifiers={[font({ size: 17 }), frame({ width: GLYPH, height: GLYPH })]}
-            />
-            <Capsule
-              modifiers={[
-                foregroundStyle({ type: 'hierarchical', style: 'quaternary' }),
-                frame({ width: room * (1 - fraction), height: 2 }),
-              ]}
-            />
-          </HStack>
-        </VStack>
-        <Code airport={destination} />
-      </HStack>
+    <VStack spacing={8}>
+      <RNHostView matchContents>
+        <RouteBoard detail={detail} size={size} />
+      </RNHostView>
       <HStack alignment="top" spacing={8}>
-        <AirportName airport={origin} side="leading" />
-        <AirportName airport={destination} side="trailing" />
+        <AirportName airport={detail?.flight?.origin ?? null} side="leading" />
+        <AirportName airport={detail?.flight?.destination ?? null} side="trailing" />
       </HStack>
     </VStack>
-  );
-}
-
-function Code({ airport }: { airport: Airport | null }) {
-  return (
-    <Text
-      modifiers={[
-        font({ size: 32, weight: 'bold' }),
-        ...(airport ? [accessibilityLabel(airport.name)] : [tertiary]),
-      ]}
-    >
-      {airport ? (airport.iata ?? airport.icao) : '–––'}
-    </Text>
   );
 }
 
