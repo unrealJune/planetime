@@ -4,7 +4,6 @@ import {
   type LngLatBounds,
   LogManager,
   Map as MapView,
-  NativeUserLocation,
 } from '@maplibre/maplibre-react-native';
 import { useEffect, useImperativeHandle, useRef, useState } from 'react';
 import { PixelRatio, Platform, StyleSheet, Text, useWindowDimensions, View } from 'react-native';
@@ -12,12 +11,15 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { type Camera as Stance, movedAway, pointsBetween } from '@/core/follow';
 import { type Bounds, boundsOf, greatCircle, type Position } from '@/core/geo';
+import { Look } from '@/core/look';
 import { useClient } from '@/data/session';
-import { settings, useSettings } from '@/data/settings';
+import { useSettings } from '@/data/settings';
 import { serverNow } from '@/data/sky';
+import { lastView } from '@/data/view';
 
 import { useMapPalette } from './palette';
 import { setBearing } from './bearing';
+import { Here } from './Here';
 import { FIRST_VIEW, type SkyMapProps } from './mapProps';
 import { mapProblem } from './problems';
 import { Traffic } from './Traffic';
@@ -49,11 +51,9 @@ export function SkyMap({
   const window = useWindowDimensions();
   const camera = useRef<CameraRef>(null);
   const following = useRef<string | null>(null);
-  const [start] = useState(() => settings.get().view ?? FIRST_VIEW);
-  const [view, setView] = useState({ zoom: start.zoom, lat: start.center[1] });
+  const [start] = useState(() => lastView.get() ?? FIRST_VIEW);
+  const [look] = useState(() => new Look(start.zoom, start.center[1]));
   const at = useRef<Stance>({ center: start.center as Position, zoom: start.zoom, bearing: 0 });
-  /** Somebody has their fingers on the map, or it is still sliding from that. */
-  const held = useRef(false);
 
   const padding = { top: insets.top + HEADROOM, left: 24, right: 24, bottom: covered + 32 };
 
@@ -109,7 +109,7 @@ export function SkyMap({
   // on every frame would pin it in place and make the ground slide, which hides that it is flying.
   useEffect(() => {
     const timer = setInterval(() => {
-      if (!held.current) backToIt(0.18, 1200);
+      if (!look.held) backToIt(0.18, 1200);
     }, CHECK_MS);
     return () => clearInterval(timer);
   });
@@ -128,21 +128,24 @@ export function SkyMap({
         compass={false}
         onPress={() => onSelect(null)}
         onRegionWillChange={({ nativeEvent }) => {
-          if (nativeEvent.userInteraction) held.current = true;
+          if (nativeEvent.userInteraction) look.hold();
         }}
-        onRegionIsChanging={({ nativeEvent }) => setBearing(nativeEvent.bearing)}
+        onRegionIsChanging={({ nativeEvent }) => {
+          look.pass(nativeEvent.bounds as Bounds);
+          setBearing(nativeEvent.bearing);
+        }}
         onRegionDidChange={({ nativeEvent: { center, zoom, bounds, bearing } }) => {
           const from = at.current;
           at.current = { center: center as Position, zoom, bearing };
-          if (held.current) {
-            held.current = false;
+          const { held } = look;
+          look.settle(zoom, center[1]!, bounds as Bounds);
+          if (held) {
             // Zooming goes on around the aircraft. To look elsewhere, people drag.
             if (movedAway(from, at.current, window.width)) stopFollowing();
             else backToIt(0.04, 450);
           }
           setBearing(bearing);
-          setView({ zoom: Math.round(zoom * 4) / 4, lat: Math.round(center[1]) });
-          settings.set({ view: { center: center as [number, number], zoom } });
+          lastView.set({ center: center as [number, number], zoom });
           onBounds(bounds as Bounds);
         }}
         preferredFramesPerSecond={PixelRatio.get() > 2 ? 120 : 60}
@@ -153,12 +156,11 @@ export function SkyMap({
           maxZoom={16}
           initialViewState={{ center: start.center, zoom: start.zoom }}
         />
-        {userLocation && <NativeUserLocation />}
+        {userLocation && <Here />}
         <Traffic
           glide={glide}
           palette={palette}
-          zoom={view.zoom}
-          lat={view.lat}
+          look={look}
           selected={selected}
           label={label}
           trail={trail}

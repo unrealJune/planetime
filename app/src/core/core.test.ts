@@ -106,9 +106,18 @@ describe('glide', () => {
     expect(g.size).toBe(1);
   });
   test('redraws rarely zoomed out and often zoomed in', () => {
-    expect(frameInterval(4, 39)).toBe(1000);
-    expect(frameInterval(10, 39)).toBeLessThan(160);
-    expect(frameInterval(15, 39)).toBe(33);
+    expect(frameInterval(4, 39)).toBe(5000);
+    expect(frameInterval(10, 39)).toBeLessThan(300);
+    expect(frameInterval(15, 39)).toBe(66);
+  });
+  test('draws only what is in view, also over the date line', () => {
+    const g = new Glide();
+    g.update([dal2824, { ...dal2824, hex: 'b', lon: 179 }, { ...dal2824, hex: 'c', lon: -179 }], T);
+    const seen = (within: [number, number, number, number]) =>
+      g.all(T, within).map((drawn) => drawn.aircraft.hex);
+    expect(seen([-90, 30, -80, 45])).toEqual(['a44cfd']);
+    expect(seen([170, 30, -170, 45])).toEqual(['b', 'c']);
+    expect(g.all(T)).toHaveLength(3);
   });
 });
 

@@ -1,5 +1,5 @@
 import type { Aircraft } from './api';
-import { type Position, project, turn, wrapLon } from './geo';
+import { type Bounds, type Position, project, turn, wrapLon } from './geo';
 
 /**
  * Keeps aircraft moving between updates.
@@ -34,10 +34,14 @@ export interface Drawn {
   freshness: number;
 }
 
+const contains = ([w, s, e, n]: Bounds, lon: number, lat: number) =>
+  lat >= s && lat <= n && (w <= e ? lon >= w && lon <= e : lon >= w || lon <= e);
+
 const ease = (t: number) => (t >= 1 ? 0 : (1 - t) ** 3);
 
 export class Glide {
   private flyers = new Map<string, Flyer>();
+  private listeners = new Set<() => void>();
 
   get size() {
     return this.flyers.size;
@@ -70,6 +74,13 @@ export class Glide {
     for (const [hex, { fix }] of this.flyers) {
       if (now - fix.positionAt > DROP_MS) this.flyers.delete(hex);
     }
+    this.listeners.forEach((listener) => listener());
+  }
+
+  /** Says when new fixes have come in. */
+  watch(listener: () => void) {
+    this.listeners.add(listener);
+    return () => void this.listeners.delete(listener);
   }
 
   get(hex: string, now: number): Drawn | null {
@@ -77,8 +88,14 @@ export class Glide {
     return flyer ? this.at(flyer, now) : null;
   }
 
-  all(now: number): Drawn[] {
-    return Array.from(this.flyers.values(), (f) => this.at(f, now));
+  /** Everything, or what was last seen `within` a box. */
+  all(now: number, within?: Bounds | null): Drawn[] {
+    const drawn: Drawn[] = [];
+    for (const flyer of this.flyers.values()) {
+      if (!within || contains(within, flyer.fix.lon, flyer.fix.lat))
+        drawn.push(this.at(flyer, now));
+    }
+    return drawn;
   }
 
   clear() {
@@ -102,11 +119,12 @@ export class Glide {
 }
 
 /**
- * How often to redraw: often enough that the fastest aircraft moves about half a point each time, and
- * no more, since every redraw costs battery. Zoomed out, a jet crosses a point in several seconds.
+ * How often to redraw: often enough that the fastest aircraft moves about a point each time, and no more. After each
+ * redraw the map is busy for a third of a second placing labels, so this decides whether a phone stays cool. Zoomed
+ * out, a jet crosses a point in several seconds.
  */
 export function frameInterval(zoom: number, lat: number): number {
   const metersPerPoint = (78_271.5 * Math.cos((lat * Math.PI) / 180)) / 2 ** zoom;
   const pointsPerSecond = 250 / metersPerPoint;
-  return Math.round(Math.max(33, Math.min(1000, 500 / pointsPerSecond)));
+  return Math.round(Math.max(66, Math.min(5000, 1000 / pointsPerSecond)));
 }

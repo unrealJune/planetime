@@ -1,5 +1,5 @@
 import type { GeoJSONSource, Map as MapLibreMap } from 'maplibre-gl';
-import { useEffect, useEffectEvent } from 'react';
+import { useEffect, useEffectEvent, useRef } from 'react';
 
 import { type SkyLayer, skyLayers, SOURCES } from '@/map/layers';
 import type { MapPalette } from '@/map/palette';
@@ -32,8 +32,14 @@ export function Sky({ map, style, palette, label, callsigns, ...props }: Props) 
   });
   useEffect(() => build(), [map, style]);
 
+  const sent = useRef<Partial<typeof data>>({});
   useEffect(() => {
-    for (const source of SOURCES) map.getSource<GeoJSONSource>(source)?.setData(data[source]);
+    for (const source of SOURCES) {
+      const there = map.getSource<GeoJSONSource>(source);
+      if (!there || sent.current[source] === data[source]) continue;
+      there.setData(data[source]);
+      sent.current[source] = data[source];
+    }
   });
 
   const look = JSON.stringify(layers);
