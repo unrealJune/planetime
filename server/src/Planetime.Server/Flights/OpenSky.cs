@@ -97,6 +97,8 @@ public sealed class OpenSky(OpenSkyOptions options, AircraftStore store, Borders
             if (time > now || (points is [.., var last] && time <= last.At) || Math.Abs(lat.GetDouble()) > 90 || Math.Abs(lon.GetDouble()) > 180) continue;
             // Altimeters count in steps of 25 feet.
             int? feet = ground.ValueKind is not JsonValueKind.True && meters.ValueKind is JsonValueKind.Number ? (int)Math.Round(meters.GetDouble() * FeetInMeter / 25) * 25 : null;
+            // Whatever came before it last stood on the ground was another flight.
+            if (ground.ValueKind is JsonValueKind.True) points.Clear();
             points.Add(new TrailPoint(lon.GetDouble(), lat.GetDouble(), feet, time));
         }
         return points;
