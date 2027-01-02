@@ -1,10 +1,10 @@
 import { type Board, boardSvg, PAINT, routeBoard, ROWS, textBoard } from './flipdot';
 import type { Aircraft, Airport, TrailPoint } from './api';
 import { emergencyOf, statusOf, timeOf } from './describe';
-import { boundsOf, distanceNm, greatCircle, grow, project, turn } from './geo';
+import { boundsOf, distanceNm, greatCircle, grow, isWithin, project, turn } from './geo';
 import { COAST_MS, frameInterval, Glide } from './glide';
 import { logsBody, scrub, traceparent, tracesBody } from './otlp';
-import { pieces, wayAhead, wayBehind } from './path';
+import { pieces, wayAhead, wayBehind, waysOf } from './path';
 import { altitude, duration, speed, track, verticalRate } from './units';
 
 const MCO: [number, number] = [-81.309, 28.4294];
@@ -55,6 +55,19 @@ describe('geo', () => {
     expect(w).toBeCloseTo(165.5);
     expect(e).toBeCloseTo(-176.5);
     expect(boundsOf([MCO, CVG])).toEqual([CVG[0], MCO[1], MCO[0], CVG[1]]);
+  });
+
+  it('knows whether a view is in one that was fetched', () => {
+    expect(isWithin([1, 1, 2, 2], [0, 0, 3, 3])).toBe(true);
+    expect(isWithin([-1, 1, 2, 2], [0, 0, 3, 3])).toBe(false);
+    expect(isWithin([1, 1, 2, 4], [0, 0, 3, 3])).toBe(false);
+    // The map counts on past the date line, and what was fetched starts again behind it.
+    const pacific = grow([170, 0, 190, 20], 0.5);
+    expect(isWithin([175, 1, 195, 19], pacific)).toBe(true);
+    expect(isWithin([-175, 1, -165, 19], pacific)).toBe(true);
+    expect(isWithin([530, 1, 540, 19], pacific)).toBe(true);
+    expect(isWithin([-165, 1, -155, 19], pacific)).toBe(false);
+    expect(isWithin([175, 1, 195, 19], [-180, -85, 180, 85])).toBe(true);
   });
 });
 
@@ -154,6 +167,38 @@ describe('the way behind', () => {
     expect(drawn.at(-1)!.to).toEqual(trail[2]);
     drawn.slice(1).forEach((piece, i) => expect(piece.from).toEqual(drawn[i]!.to));
     expect(drawn.some((piece) => piece.to[0] === 1 && piece.to[1] === 50)).toBe(true);
+  });
+});
+
+describe('ways that others have flown', () => {
+  const [before, ahead, corridor]: [number, number][][] = [
+    [
+      [1, 50],
+      [2, 50],
+    ],
+    [
+      [3, 50],
+      [4, 50],
+    ],
+    [
+      [3, 51],
+      [4, 51],
+    ],
+  ];
+
+  it('takes earlier flights between the airports first, and then the corridors', () => {
+    expect(waysOf({ usual: { flights: 2, before, ahead }, corridor })).toEqual({ before, ahead });
+    expect(waysOf({ usual: { flights: 2, before, ahead: [] }, corridor })).toEqual({
+      before,
+      ahead: corridor,
+    });
+    expect(waysOf({ usual: null, corridor })).toEqual({ before: [], ahead: corridor });
+  });
+
+  it('knows nothing without either, and from an older server', () => {
+    expect(waysOf({ usual: null, corridor: null })).toBeNull();
+    expect(waysOf({})).toBeNull();
+    expect(waysOf(null)).toBeNull();
   });
 });
 

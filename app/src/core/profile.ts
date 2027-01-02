@@ -1,6 +1,6 @@
 import type { Detail, TrailPoint } from './api';
 import { distanceNm, type Position } from './geo';
-import { wayAhead, wayBehind } from './path';
+import { wayAhead, wayBehind, waysOf } from './path';
 
 /** How far along the way, in nautical miles, and how high, in feet. */
 export type Height = [nm: number, ft: number];
@@ -45,7 +45,7 @@ export function profileOf(detail: Detail | null): Profile | null {
   if (!detail || !a || a.onGround || a.altitude == null) return null;
   const { origin = null, destination = null } = detail.flight ?? {};
   const here: Position = [a.lon, a.lat];
-  const { seen, unseen } = wayBehind(origin, detail.trail, detail.usual?.before);
+  const { seen, unseen } = wayBehind(origin, detail.trail, waysOf(detail)?.before);
   const start = origin?.elevation ?? 0;
 
   const expected: Height[][] = [];
@@ -83,7 +83,7 @@ export function profileOf(detail: Detail | null): Profile | null {
   let [length, downIn]: [number, number | null] = [at, null];
   if (destination) {
     const end: Position = [destination.lon, destination.lat];
-    const rest = detail.progress?.remainingNm ?? long(wayAhead(here, end, detail.usual?.ahead));
+    const rest = detail.progress?.remainingNm ?? long(wayAhead(here, end, waysOf(detail)?.ahead));
     const rate = a.verticalRate ?? 0;
     const climbing = rate > LEVEL_FPM || (rate > -LEVEL_FPM && at < STILL_CLIMBING_NM && !!filed);
     const goal = climbing ? (filed ?? USUAL_FT[a.shape] ?? 0) : 0;

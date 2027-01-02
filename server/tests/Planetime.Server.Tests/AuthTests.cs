@@ -36,7 +36,7 @@ public sealed class AuthTests
         // What the metadata says is also what happens.
         var closed = routes.Select(route => route.RoutePattern.RawText!).Where(route => !open.Contains(route)).ToList();
         Assert.Equal(
-            ["/api/v1/aircraft", "/api/v1/aircraft/{hex}", "/api/v1/aircraft/{hex}/livery", "/api/v1/aircraft/{hex}/photo", "/api/v1/airlines/{icao}/logo", "/api/v1/liveries/{id}", "/api/v1/photos/{id:long}", "/api/v1/search", "/api/v1/telemetry/logs", "/api/v1/telemetry/traces"],
+            ["/api/v1/aircraft", "/api/v1/aircraft/{hex}", "/api/v1/aircraft/{hex}/livery", "/api/v1/aircraft/{hex}/photo", "/api/v1/airlines/{icao}/logo", "/api/v1/corridors", "/api/v1/liveries/{id}", "/api/v1/photos/{id:long}", "/api/v1/search", "/api/v1/telemetry/logs", "/api/v1/telemetry/traces"],
             closed.Order());
         foreach (var route in closed)
         {

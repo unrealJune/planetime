@@ -34,7 +34,7 @@ import { useSession } from '@/data/session';
 import { settings, type Settings, useSettings } from '@/data/settings';
 import { useTint } from '@/ui/tint';
 
-import { hostOf, MAPS, type OptionsSheetProps, UNITS } from './props';
+import { CORRIDORS, hostOf, MAPS, type OptionsSheetProps, UNITS } from './props';
 
 /** Half height first, with the map live behind it: a change to the map shows as it is made. */
 export function OptionsSheet(props: OptionsSheetProps) {
@@ -70,6 +70,7 @@ function Options({ onClose }: { onClose: () => void }) {
   if (session.state.at !== 'ready') return null;
   const { client } = session.state;
   const signedIn = client.info.auth.mode === 'oidc';
+  const { corridors } = client.info.features;
   return (
     <NavigationStack>
       <Toolbar
@@ -92,7 +93,10 @@ function Options({ onClose }: { onClose: () => void }) {
           </Section>
           <Section
             footer={
-              <Text>Low aircraft are drawn in warm colors and high ones in cool colors.</Text>
+              <Text>
+                {'Low aircraft are drawn in warm colors and high ones in cool colors.' +
+                  (corridors ? ` Corridors are ${CORRIDORS.toLowerCase()}.` : '')}
+              </Text>
             }
           >
             <Toggle
@@ -110,6 +114,13 @@ function Options({ onClose }: { onClose: () => void }) {
               isOn={s.ground}
               onIsOnChange={(ground) => settings.set({ ground })}
             />
+            {corridors && (
+              <Toggle
+                label="Air corridors"
+                isOn={s.corridors}
+                onIsOnChange={(corridors) => settings.set({ corridors })}
+              />
+            )}
           </Section>
           <Section>
             <Picker

@@ -13,6 +13,8 @@ export interface MapPalette {
   accent: string;
   label: string;
   onAccent: string;
+  /** Where airliners usually fly: there to be seen, and behind everything that flies now. */
+  corridor: string;
   pill: 'pill-dark' | 'pill-light';
 }
 
@@ -24,6 +26,7 @@ const DARK: MapPalette = {
   accent: '#61FFD5',
   label: '#E3ECF3',
   onAccent: '#06251D',
+  corridor: '#6C9CC8',
   pill: 'pill-dark',
 };
 
@@ -35,6 +38,7 @@ const LIGHT: MapPalette = {
   accent: '#00705A',
   label: '#22313F',
   onAccent: '#FFFFFF',
+  corridor: '#4F7EA8',
   pill: 'pill-light',
 };
 

@@ -38,7 +38,8 @@ export function SkyMap({
   selected,
   label,
   trail,
-  usual,
+  ways,
+  corridors,
   origin,
   destination,
   covered,
@@ -181,7 +182,8 @@ export function SkyMap({
           selected={selected}
           label={label}
           trail={trail}
-          usual={usual}
+          ways={ways}
+          corridors={corridors}
           origin={origin}
           destination={destination}
           ground={ground}

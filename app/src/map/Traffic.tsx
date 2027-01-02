@@ -1,7 +1,7 @@
 import { GeoJSONSource, Layer } from '@maplibre/maplibre-react-native';
-import type { ComponentProps } from 'react';
+import { type ComponentProps, memo, useMemo } from 'react';
 
-import { skyLayers, SOURCES } from './layers';
+import { type SkyLayer, skyLayers, type SkySource, SOURCES } from './layers';
 import type { MapPalette } from './palette';
 import { usePlanes } from './planes';
 import { type TrafficProps, useTraffic } from './useTraffic';
@@ -16,19 +16,28 @@ export function Traffic({ palette, label, ...props }: Props) {
   const { callsigns, altitudeColors } = props;
   usePlanes({ palette, ...props });
   const data = useTraffic({ ...props, planesElsewhere: true });
-  const layers = skyLayers({ palette, label, callsigns, altitudeColors, planesElsewhere: true });
-  return SOURCES.map((source) => (
-    <GeoJSONSource
-      key={source}
-      id={source}
-      data={data[source]}
-      tolerance={source === 'flown' ? 0.2 : undefined}
-    >
-      {layers
-        .filter((layer) => layer.source === source)
-        .map((layer) => (
-          <Layer key={layer.id} {...(layer as ComponentProps<typeof Layer>)} />
-        ))}
-    </GeoJSONSource>
+  const layers = useMemo(() => {
+    const all = skyLayers({ palette, label, callsigns, altitudeColors, planesElsewhere: true });
+    return SOURCES.map((source) => all.filter((layer) => layer.source === source));
+  }, [palette, label, callsigns, altitudeColors]);
+  return SOURCES.map((source, i) => (
+    <Source key={source} id={source} data={data[source]} layers={layers[i]!} />
   ));
 }
+
+interface SourceProps {
+  id: SkySource;
+  data: GeoJSON.FeatureCollection;
+  layers: SkyLayer[];
+}
+
+/** On its own, because the map gets all of `data` as text each time this renders, and most of it rarely changes. */
+const Source = memo(function Source({ id, data, layers }: SourceProps) {
+  return (
+    <GeoJSONSource id={id} data={data} tolerance={id === 'flown' ? 0.2 : undefined}>
+      {layers.map((layer) => (
+        <Layer key={layer.id} {...(layer as ComponentProps<typeof Layer>)} />
+      ))}
+    </GeoJSONSource>
+  );
+});

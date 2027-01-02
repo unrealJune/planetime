@@ -56,7 +56,9 @@ export function routeNoteOf(d: Detail | null): string | null {
   if (d?.flight?.routeConfidence === 'unconfirmed')
     return 'This aircraft isn’t on the usual path for this route, so the route may be out of date.';
   if (!d?.flight?.destination || d.aircraft.onGround) return null;
-  return d.usual && d.usual.ahead.length > 1
-    ? `On the map, the dashed line is how ${d.usual.flights} earlier flights went, not the filed route.`
+  if (d.usual && d.usual.ahead.length > 1)
+    return `On the map, the dashed line is how ${d.usual.flights} earlier flights went, not the filed route.`;
+  return d.corridor && d.corridor.length > 1
+    ? 'On the map, the dashed line follows the air corridors that other flights take, not the filed route.'
     : 'On the map, the dashed line is the shortest way there, not the filed route.';
 }

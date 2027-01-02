@@ -12,6 +12,8 @@ export interface Settings {
   callsigns: boolean;
   ground: boolean;
   altitudeColors: boolean;
+  /** Where airliners usually fly, under those that do. */
+  corridors: boolean;
   serverUrl: string | null;
 }
 
@@ -21,6 +23,7 @@ const DEFAULTS: Settings = {
   callsigns: true,
   ground: true,
   altitudeColors: true,
+  corridors: false,
   serverUrl: HOME ?? (process.env.EXPO_PUBLIC_SERVER_URL || null),
 };
 const KEY = 'settings.v2';

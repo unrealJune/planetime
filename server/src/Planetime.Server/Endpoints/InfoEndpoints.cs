@@ -6,6 +6,7 @@ using Planetime.Server.Logos;
 using Planetime.Server.Photos;
 using Planetime.Server.Swim;
 using Planetime.Server.Telemetry;
+using Planetime.Server.Ways;
 
 namespace Planetime.Server.Endpoints;
 
@@ -42,7 +43,7 @@ public sealed class Readiness(ServerOptions server)
     }
 }
 
-public sealed class ServerInfo(ServerOptions server, AuthOptions auth, FeedsOptions feeds, AirlineLogos logos, AircraftPhotos photos, AircraftLiveries liveries, OpenSkyOptions openSky, SwimOptions swim, TelemetryOptions telemetry)
+public sealed class ServerInfo(ServerOptions server, AuthOptions auth, FeedsOptions feeds, AirlineLogos logos, AircraftPhotos photos, AircraftLiveries liveries, OpenSkyOptions openSky, SwimOptions swim, TelemetryOptions telemetry, CorridorsFile? corridors = null)
 {
     public object Describe(HttpRequest request)
     {
@@ -60,7 +61,7 @@ public sealed class ServerInfo(ServerOptions server, AuthOptions auth, FeedsOpti
                 scopes = signsIn ? auth.Scopes : [],
             },
             map = new { darkStyleUrl = $"{url}/map/style/dark.json", lightStyleUrl = $"{url}/map/style/light.json" },
-            features = new { photos = photos.Enabled, logos = logos.Enabled, flightPlans = swim.Enabled, liveries = liveries.Enabled, telemetry = telemetry.Enabled },
+            features = new { photos = photos.Enabled, logos = logos.Enabled, flightPlans = swim.Enabled, liveries = liveries.Enabled, corridors = corridors is not null, telemetry = telemetry.Enabled },
             attribution = Attribution(),
         };
     }
