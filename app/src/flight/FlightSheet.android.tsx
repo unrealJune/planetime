@@ -35,7 +35,7 @@ import { StandardSheet } from '../../modules/planetime-sheet';
 import { Logo } from './Logo';
 import type { FlightSheetProps } from './props';
 import { factsOf, type Leg, legsOf, liveryWords, routeNoteOf } from './rows';
-import { RouteBoard, useBoardSize } from './RouteBoard';
+import { RouteBoard, useBoardSize, useTextRoom } from './RouteBoard';
 
 const MARGINS = 32;
 // Drag handle, heading and figures: what the small size shows, above the navigation bar.
@@ -49,7 +49,8 @@ export function FlightSheet(props: FlightSheetProps) {
   const insets = useSafeAreaInsets();
   const hasRoute = detail?.flight?.origin != null || detail?.flight?.destination != null;
   const board = useBoardSize(MARGINS);
-  const small = hasRoute ? SMALL + ROUTE + board.height : SMALL;
+  const base = SMALL + useTextRoom(hasRoute ? 124 : 92);
+  const small = hasRoute ? base + ROUTE + board.height : base;
   const [mounted, setMounted] = useState(false);
   if (props.open && !mounted) setMounted(true);
 
