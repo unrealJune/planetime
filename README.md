@@ -24,7 +24,8 @@ docker compose -f deploy/docker-compose.yml up --build
 ```
 
 The web app is then on <http://localhost:8000>. For the phone apps, enter your server's address when they first
-open.
+open. The Android app is on every [release](../../releases/latest) as `planetime.apk`, for 64-bit ARM phones. It is
+signed with the key that every Expo project starts with, so get it from nowhere else, or build your own.
 
 On Kubernetes, use the chart in [`deploy/helm/planetime`](deploy/helm/planetime/values.yaml). Each release
 publishes it, with the image, to the registry of whoever owns the repository:
