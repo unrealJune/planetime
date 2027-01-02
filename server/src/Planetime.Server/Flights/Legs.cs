@@ -40,9 +40,9 @@ public static class Legs
     public static double Misfit(Leg leg, Aircraft aircraft)
     {
         var (origin, destination) = (leg.Origin, leg.Destination);
-        // Weather and airways bend a route in proportion to its length.
+        // Weather and airways bend a route in proportion to its length, and the longest go round whole countries.
         var aside = Sphere.DistanceToSegment(aircraft.Lat, aircraft.Lon, origin.Lat, origin.Lon, destination.Lat, destination.Lon)
-            / Math.Max(40, leg.LengthNm * 0.1);
+            / Math.Max(40, leg.LengthNm * (0.1 + 0.1 * Between(1500, 4000, leg.LengthNm)));
 
         var flown = Sphere.Distance(aircraft.Lat, aircraft.Lon, origin.Lat, origin.Lon);
         var ahead = Sphere.Distance(aircraft.Lat, aircraft.Lon, destination.Lat, destination.Lon);
@@ -52,8 +52,13 @@ public static class Legs
 
         var turn = aircraft.Track is { } track ? Sphere.Turn(track, Sphere.Bearing(aircraft.Lat, aircraft.Lon, destination.Lat, destination.Lon)) : (double?)null;
         if (flown < vicinity) return aside + Departing(aircraft, origin) + (turn ?? 0) / 360;
-        return aside + (turn is { } off ? Math.Max(0, off - 25) / 45 : 0.5);
+        // With an ocean still to cross, it heads for the wind or for a way round, and not yet for the airport.
+        var leeway = 25 + 30 * Between(1000, 3000, ahead);
+        return aside + (turn is { } off ? Math.Max(0, off - leeway) / 45 : 0.5);
     }
+
+    /// <summary>0 up to <paramref name="from"/>, 1 from <paramref name="to"/> on, and even in between.</summary>
+    private static double Between(double from, double to, double value) => Math.Clamp((value - from) / (to - from), 0, 1);
 
     private static double Arriving(Aircraft aircraft, Airport destination)
     {

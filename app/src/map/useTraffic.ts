@@ -5,6 +5,7 @@ import type { Airport, TrailPoint } from '@/core/api';
 import { distanceNm, greatCircle, grow, type Position, wrapLon } from '@/core/geo';
 import { BLEND_MS, type Drawn, frameInterval, type Glide } from '@/core/glide';
 import type { Look } from '@/core/look';
+import { wayBehind } from '@/core/path';
 import { serverNow } from '@/data/sky';
 
 import type { SkySource } from './layers';
@@ -14,6 +15,7 @@ export interface TrafficProps {
   look: Look;
   selected: string | null;
   trail: TrailPoint[];
+  origin: Airport | null;
   destination: Airport | null;
   ground: boolean;
   altitudeColors: boolean;
@@ -65,7 +67,7 @@ function unwrap(points: Position[]): Position[] {
 interface Frame {
   traffic: GeoJSON.FeatureCollection;
   chosen: GeoJSON.FeatureCollection;
-  /** From the last recorded point to the aircraft as drawn, so the trail never lags or leads it. */
+  /** From the last recorded point to the aircraft as drawn, so the trail never lags or leads it. A guess when that is one. */
   tip: GeoJSON.FeatureCollection;
   ahead: GeoJSON.FeatureCollection;
 }
@@ -119,7 +121,9 @@ export function useTraffic(props: TrafficProps): Record<SkySource, GeoJSON.Featu
       chosen: collection([plane(me)]),
       tip: last
         ? collection([
-            line(unwrap([[last[0], last[1]], me.position]), { alt: me.aircraft.altitude ?? 0 }),
+            me.aircraft.estimatedSince == null
+              ? line(unwrap([[last[0], last[1]], me.position]), { alt: me.aircraft.altitude ?? 0 })
+              : line(greatCircle([last[0], last[1]], me.position), { guess: true }),
           ])
         : EMPTY,
       ahead: flying ? wayTo(to, me.position) : EMPTY,
@@ -166,14 +170,16 @@ export function useTraffic(props: TrafficProps): Record<SkySource, GeoJSON.Featu
     };
   }, [glide, look, selected, trail, props.destination, props.ground]);
 
-  const flown = useMemo(() => {
-    const points = unwrap(trail.map(([lon, lat]) => [lon, lat]));
-    if (points.length < 2) return EMPTY;
-    if (!altitudeColors) return collection([line(points)]);
-    return collection(
-      points.slice(1).map((p, i) => line([points[i]!, p], { alt: trail[i + 1]![2] ?? 0 }))
-    );
-  }, [trail, altitudeColors]);
+  const behind = useMemo(() => {
+    const { seen, unseen } = wayBehind(props.origin, trail);
+    const flown = seen.flatMap((piece) => {
+      const points = unwrap(piece.map(([lon, lat]) => [lon, lat]));
+      if (points.length < 2) return [];
+      if (!altitudeColors) return [line(points)];
+      return points.slice(1).map((p, i) => line([points[i]!, p], { alt: piece[i + 1]![2] ?? 0 }));
+    });
+    return { flown: collection(flown), unseen: collection(unseen.map((path) => line(path))) };
+  }, [trail, props.origin, altitudeColors]);
 
-  return { ...frame, flown };
+  return { ...frame, ...behind };
 }

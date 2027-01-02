@@ -6,7 +6,7 @@ import type {
 import { altitudeColor, type MapPalette } from './palette';
 
 /** In drawing order: the first is under all the others. */
-export const SOURCES = ['ahead', 'flown', 'tip', 'traffic', 'chosen'] as const;
+export const SOURCES = ['unseen', 'ahead', 'flown', 'tip', 'traffic', 'chosen'] as const;
 export type SkySource = (typeof SOURCES)[number];
 
 export type SkyLayer = (
@@ -28,6 +28,13 @@ export function skyLayers({ palette, label, callsigns, altitudeColors }: Look): 
     'line-color': altitudeColors ? byAltitude : palette.accent,
     'line-width': ['interpolate', ['linear'], ['zoom'], 4, 2, 10, 3.5, 14, 5],
   };
+  /** Nobody saw it fly there. */
+  const unseen: LineLayerSpecification['paint'] = {
+    'line-color': palette.accent,
+    'line-opacity': 0.5,
+    'line-width': ['interpolate', ['linear'], ['zoom'], 4, 1.5, 10, 2.5],
+    'line-dasharray': [1.2, 2.2],
+  };
   const round = { 'line-cap': 'round', 'line-join': 'round' } as const;
   const placed = {
     'icon-image': ['get', 'icon'],
@@ -38,6 +45,7 @@ export function skyLayers({ palette, label, callsigns, altitudeColors }: Look): 
   } satisfies SymbolLayerSpecification['layout'];
 
   return [
+    { id: 'unseen', source: 'unseen', type: 'line', layout: { 'line-cap': 'butt' }, paint: unseen },
     {
       id: 'ahead',
       source: 'ahead',
@@ -51,7 +59,22 @@ export function skyLayers({ palette, label, callsigns, altitudeColors }: Look): 
       },
     },
     { id: 'flown', source: 'flown', type: 'line', layout: round, paint: trail },
-    { id: 'tip', source: 'tip', type: 'line', layout: round, paint: trail },
+    {
+      id: 'tip',
+      source: 'tip',
+      type: 'line',
+      filter: ['!', ['has', 'guess']],
+      layout: round,
+      paint: trail,
+    },
+    {
+      id: 'tip-guess',
+      source: 'tip',
+      type: 'line',
+      filter: ['has', 'guess'],
+      layout: { 'line-cap': 'butt' },
+      paint: unseen,
+    },
     {
       id: 'traffic',
       source: 'traffic',
