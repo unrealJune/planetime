@@ -30,9 +30,10 @@ deploy/                 Docker Compose and the Helm chart. deploy/local is yours
   one takes only turns nobody waits for, asks about no place more often than every 2 to 5 minutes, and stops at any
   trouble. Never add a third, and never let an estimate stand in for asking where somebody looks.
 - **OpenSky is asked once for a flight, when somebody opens it,** and never about one that SWIM knows, that is in SWIM's
-  area, or that came along a usual way. What it says is never learned from.
+  area, or that came along a usual way. What it says is learned from like what was reported here.
 - **Usual ways and air corridors (`Ways/`) are about airports and places, not aircraft.** Only airline flights, only what
-  was reported here and may be shown, and no address, registration or time in the files. The tests for this are a gate.
+  was reported and may be shown, never an estimate, and no address, registration or time in the files. The tests for this
+  are a gate.
 - **Blocked aircraft stay hidden**, under every name they go by, also in what `SWIM_DATA` brings back after a restart. The
   tests for this in `swim/` are a gate, too.
 - **Telemetry never holds a position, a map tile, a call sign, an aircraft's address, search text or a

@@ -381,26 +381,31 @@ public sealed class WaysTests : IDisposable
         foreach (var hidden in new[] { Hex, "3cabcd", "DAIMA", "D-AIMA", "GAF612" }) Assert.DoesNotContain(hidden, text, StringComparison.OrdinalIgnoreCase);
     }
 
-    [Fact]
-    public async Task What_opensky_said_about_a_flight_is_never_kept()
+    [Theory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public async Task A_flight_seen_in_the_middle_is_learned_from_when_opensky_saw_the_rest(bool asked)
     {
         using var app = App();
         var store = app.Services.GetRequiredService<AircraftStore>();
         store.KeepFinished = true;
-        var flight = Fly(ToMadrid, North);
         for (var i = 0; i < 2; i++)
         {
+            app.Clock.Pass(TimeSpan.FromHours(20));
+            var flight = Fly(ToMadrid, North, began: app.Clock.Ms);
             var half = flight.Count / 2;
-            app.Clock.Now = DateTimeOffset.FromUnixTimeMilliseconds(flight[half].At);
-            store.Apply([new Aircraft { Hex = Hex, Callsign = "DLH1800", Shape = "jet", Lat = flight[half].Lat, Lon = flight[half].Lon, Altitude = 35_000, PositionAt = flight[half].At }], flight[half].At);
-            store.Complete(Hex, "DLH1800", flight[..half]);
-            foreach (var point in flight[(half + 1)..]) store.Apply([new Aircraft { Hex = Hex, Callsign = "DLH1800", Shape = "jet", Lat = point.Lat, Lon = point.Lon, Altitude = point.Altitude, PositionAt = point.At }], point.At);
-            Assert.Equal(flight.Count, store.Find(Hex)!.Trail.Count);
-            app.Clock.Now = DateTimeOffset.FromUnixTimeMilliseconds(flight[^1].At) + TimeSpan.FromMinutes(30);
-            Assert.Empty(store.TakeFinished());
-            Assert.Empty(store.Before("DLH1800", flight[^1].At + 1, 1_000_000_000));
-            flight = [.. flight.Select(point => new TrailPoint(point.Lon, point.Lat, point.Altitude, point.At + 86_400_000))];
+            foreach (var point in flight[half..])
+            {
+                app.Clock.Now = DateTimeOffset.FromUnixTimeMilliseconds(point.At);
+                store.Apply([new Aircraft { Hex = Hex, Callsign = "DLH1800", Shape = "jet", Lat = point.Lat, Lon = point.Lon, Altitude = point.Altitude, PositionAt = point.At }], point.At);
+                if (asked && point.At == flight[half].At) store.Complete(Hex, "DLH1800", flight[..half]);
+            }
+            app.Clock.Pass(TimeSpan.FromMinutes(30));
+            await LearnerOf(app).StepAsync(Cancel);
         }
+        var ways = app.Services.GetRequiredService<KnownWays>().Of("EDDF", "LEMD");
+        if (!asked) Assert.Empty(ways);
+        else Assert.Equal(2, Assert.Single(ways).Flights);
     }
 
     // ---------------------------------------------------------------- with our own service
@@ -445,9 +450,11 @@ public sealed class WaysTests : IDisposable
     }
 
     [Theory]
-    [InlineData(true)]
-    [InlineData(false)]
-    public async Task A_flight_over_the_border_is_put_together_from_both_sides(bool outbound)
+    [InlineData(true, false)]
+    [InlineData(false, false)]
+    [InlineData(true, true)]
+    [InlineData(false, true)]
+    public async Task A_flight_over_the_border_is_put_together_from_both_sides(bool outbound, bool bothSawTheBorder)
     {
         using var app = App(("Swim:Url", SwimUrl), ("Swim:Only", "false"));
         var leg = outbound ? Leg("KJFK", "EDDF") : Leg("EDDF", "KJFK");
@@ -456,7 +463,7 @@ public sealed class WaysTests : IDisposable
         {
             var whole = Fly(leg, over, began: app.Clock.Ms);
             var ours = whole.Where(point => point.Lon < -67).ToList();
-            var theirs = whole.Where(point => point.Lon > -15).ToList();
+            var theirs = whole.Where(point => point.Lon > (bothSawTheBorder ? -68.5 : -15)).ToList();
             var store = app.Services.GetRequiredService<AircraftStore>();
             app.Swim.Answer = request => request.RequestUri!.AbsolutePath == "/v1/flight/DLH401"
                 ? FakeNet.Json(Filed(leg.Origin.Icao, leg.Destination.Icao, ours))
@@ -494,6 +501,7 @@ public sealed class WaysTests : IDisposable
         }
         var way = Assert.Single(app.Services.GetRequiredService<KnownWays>().Of(leg.Origin.Icao, leg.Destination.Icao));
         Assert.Equal(2, way.Flights);
-        Assert.InRange(way.Unseen, 0.5, 0.75);
+        if (bothSawTheBorder) Assert.InRange(way.Unseen, 0, 0.1);
+        else Assert.InRange(way.Unseen, 0.5, 0.75);
     }
 }

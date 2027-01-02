@@ -113,10 +113,7 @@ public sealed class AircraftStore(TimeProvider clock, Estimates estimates)
         }
     }
 
-    /// <summary>
-    /// The flights that are over since the last time, with where they were seen. None that somebody else has told us about:
-    /// what OpenSky knows is not ours to keep.
-    /// </summary>
+    /// <summary>The flights that are over since the last time, with where they were seen, here or by OpenSky.</summary>
     public List<(string Callsign, TrailPoint[] Trail)> TakeFinished()
     {
         var now = Now;
@@ -136,16 +133,16 @@ public sealed class AircraftStore(TimeProvider clock, Estimates estimates)
     {
         if (!KeepFinished || entry.Taken) return;
         entry.Taken = true;
-        if (entry is { PastAsked: false, Latest: { Callsign: { } callsign, Military: false }, Trail.Count: > 2 } && _finished.Count < MostFinished) _finished.Add((callsign, [.. entry.Trail]));
+        if (entry is { Latest: { Callsign: { } callsign, Military: false }, Trail.Count: > 2 } && _finished.Count < MostFinished) _finished.Add((callsign, [.. entry.Trail]));
     }
 
-    /// <summary>Where a callsign was seen before a moment. Empty when OpenSky had a part in that.</summary>
+    /// <summary>Where a callsign was seen before a moment.</summary>
     public IReadOnlyList<TrailPoint> Before(string callsign, long at, long within)
     {
         lock (_gate)
         {
             var entry = _known.Values.Concat(_away.Values).FirstOrDefault(each => each.Latest.Callsign == callsign);
-            return entry is null or { PastAsked: true } ? [] : entry.Trail.FindAll(point => point.At < at && at - point.At < within);
+            return entry is null ? [] : entry.Trail.FindAll(point => point.At < at && at - point.At < within);
         }
     }
 

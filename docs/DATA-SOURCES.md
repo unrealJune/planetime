@@ -50,7 +50,8 @@ flights go on and where they came from, without asking anybody.
 - **What is kept:** two airports, up to six lines between them, how many flights took each and on which day the last one did.
   For callsigns that the free routes don't know, also between which airports they fly. It is in `DATA_DIR/ways.gz`.
 - **What is not:** aircraft, registrations, times, and anybody who isn't an airline. Military flights aren't either.
-- **Only from what was reported here.** Estimates, and flights that OpenSky was asked about, are left out.
+- **Only from what was reported.** That is what this server saw, and with OpenSky switched on also the beginning of the
+  flights that somebody opened. Estimates are left out.
 - **Only what may be shown.** Over the United States it learns from SWIM, which leaves out what has to stay hidden.
 - **When it counts:** from the second flight on the same way, seen for most of it. A line is forgotten when nobody has flown
   it for 200 days, a callsign after 60.
@@ -85,6 +86,9 @@ the server asks [its API](https://openskynetwork.github.io/opensky-api/rest.html
 where a flight has been since takeoff, when somebody opens an aircraft that was first seen in the air and no usual way says
 where it came from. That is one question for each flight, and none about a flight that SWIM knows or that is in SWIM's area. What OpenSky says about that area is
 thrown away: it would show what SWIM leaves out on purpose.
+
+When such a flight is over, its whole way counts for the usual ways and the air corridors, and those stay on this server. A
+point of theirs every 15 minutes means that the flight went straight in between, so the server fills these parts in.
 
 It needs no account. Each address has 400 credits a day for these questions, and one costs 4, so about 100 flights. After
 that, and when anything goes wrong, lines start where the flight was first seen. OpenSky calls this part of its API
