@@ -26,7 +26,7 @@ import { symbols } from '@/ui/symbols';
 import { ThemedHost, useColors } from '@/ui/theme';
 
 import { ConnectedButtons, StandardSheet } from '../../modules/planetime-sheet';
-import { hostOf, MAPS, type OptionsSheetProps, UNITS } from './props';
+import { CORRIDORS, hostOf, MAPS, type OptionsSheetProps, UNITS } from './props';
 
 /** A standard sheet, so a change to the map shows on the map as it is made. */
 export function OptionsSheet(props: OptionsSheetProps) {
@@ -38,7 +38,7 @@ export function OptionsSheet(props: OptionsSheetProps) {
       <ThemedHost style={styles.fill} pointerEvents="box-none">
         <StandardSheet
           open={props.open}
-          smallHeight={430}
+          smallHeight={505}
           onCloseRequest={props.onClose}
           onHidden={() => {
             setMounted(false);
@@ -78,6 +78,16 @@ function Options() {
       value: s.ground,
       set: (ground: boolean) => settings.set({ ground }),
     },
+    ...(client.info.features.corridors
+      ? [
+          {
+            title: 'Air corridors',
+            body: CORRIDORS,
+            value: s.corridors,
+            set: (corridors: boolean) => settings.set({ corridors }),
+          },
+        ]
+      : []),
   ];
   return (
     <Column

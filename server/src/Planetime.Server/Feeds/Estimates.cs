@@ -9,18 +9,18 @@ namespace Planetime.Server.Feeds;
 /// <param name="Destination">Null when nobody knows.</param>
 /// <param name="Course">Straight to it.</param>
 /// <param name="DistanceNm">Straight to it, or along the way that flights usually take.</param>
-/// <param name="Usual">That way, when it is on one.</param>
+/// <param name="Usual">That way, when it is on one, or the corridor that it is in.</param>
 public sealed record Way(Airport? Destination, double Course, double DistanceNm, Followed? Usual = null)
 {
     public static readonly Way Unknown = new(null, 0, double.PositiveInfinity);
 }
 
 /// <summary>
-/// Flies an aircraft on from where it was last reported: as flights on its route usually go where that is known, else straight
-/// to its destination, else straight ahead.
+/// Flies an aircraft on from where it was last reported: as flights on its route usually go where that is known, else along the
+/// air corridor that it is in, else straight to its destination, else straight ahead.
 /// It says nothing where a guess would be worth nothing, and never carries anybody over a border between two sources.
 /// </summary>
-public sealed class Estimates(Borders borders, Itineraries? itineraries = null, KnownWays? known = null)
+public sealed class Estimates(Borders borders, Itineraries? itineraries = null, KnownWays? known = null, Corridors? corridors = null)
 {
     /// <summary>
     /// A flight takes about two hours, so after half an hour one in four has landed and as many have set out that we don't
@@ -66,11 +66,14 @@ public sealed class Estimates(Borders borders, Itineraries? itineraries = null, 
         bool IsUsual(Leg leg) => known?.Onward(leg, last.Lat, last.Lon, last.Track) is not null;
         var found = stops is null ? null : Legs.Choose(Legs.Of(stops), last, IsUsual);
         if (found is not { Likely: true } && known?.LegsOf(last.Callsign) is { Count: > 0 } seen) found = Legs.Choose(seen, last, IsUsual);
-        if (found is not ({ } leg, true)) return Way.Unknown;
-        var to = leg.Destination;
-        var distance = Sphere.Distance(last.Lat, last.Lon, to.Lat, to.Lon);
-        if (known?.Onward(leg, last.Lat, last.Lon, last.Track) is { } usual) return new Way(to, Sphere.Bearing(last.Lat, last.Lon, to.Lat, to.Lon), usual.RemainingNm, usual);
-        return distance > StraightNm ? Way.Unknown : new Way(to, Sphere.Bearing(last.Lat, last.Lon, to.Lat, to.Lon), distance);
+        var leg = found is (var likely, true) ? likely : null;
+        if (leg is not null && known?.Onward(leg, last.Lat, last.Lon, last.Track) is { } usual) return To(leg.Destination, usual.RemainingNm, usual);
+
+        var along = last.Track is { } track ? corridors?.Ahead(last.Lat, last.Lon, track, leg?.Destination, FurthestNm) : null;
+        if (leg is not null && Sphere.Distance(last.Lat, last.Lon, leg.Destination.Lat, leg.Destination.Lon) is <= StraightNm and var distance) return To(leg.Destination, distance, along);
+        return along is null ? Way.Unknown : Way.Unknown with { Usual = along };
+
+        Way To(Airport to, double distance, Followed? way) => new(to, Sphere.Bearing(last.Lat, last.Lon, to.Lat, to.Lon), distance, way);
     }
 
     /// <summary>Whether a source may speak for an aircraft where it was last seen. One that stood in for another may not for long.</summary>
@@ -102,7 +105,7 @@ public sealed class Estimates(Borders borders, Itineraries? itineraries = null, 
         if (home < source || home != borders.Of(last.Lat, last.Lon)) return null;
 
         var heading = flown < 0.1 ? track
-            : way.Destination is not null ? track + Sphere.TurnFrom(track, ahead) * (1 - (1 - turned) * (1 - turned))
+            : way.Destination is not null || way.Usual is not null ? track + Sphere.TurnFrom(track, ahead) * (1 - (1 - turned) * (1 - turned))
             : Sphere.Bearing(lat, lon, last.Lat, last.Lon) + 180;
         var (altitude, rate) = Climb(last, minutes, way, way.DistanceNm - flown, speed);
         return last with

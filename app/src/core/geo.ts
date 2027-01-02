@@ -72,6 +72,16 @@ export function grow([w, s, e, n]: Bounds, margin: number): Bounds {
   return [wrapLon(w - dx), Math.max(-85, s - dy), wrapLon(e + dx), Math.min(85, n + dy)];
 }
 
+/** How many degrees from west to east, also over the date line. */
+export const width = ([w, , e]: Bounds) => (e >= w ? e - w : e - w + 360);
+
+/** Whether one box lies in another, which may be written with other turns of the globe. */
+export function isWithin(inner: Bounds, outer: Bounds): boolean {
+  const from = (((inner[0] - outer[0]) % 360) + 360) % 360;
+  const round = width(outer) >= 360 || from + width(inner) <= width(outer);
+  return round && inner[1] >= outer[1] && inner[3] <= outer[3];
+}
+
 /** Longitudes that run on past ±180, so that a line over the date line is not drawn round the world. */
 export function unwrap(points: readonly Position[]): Position[] {
   let last = points[0]?.[0] ?? 0;

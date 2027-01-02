@@ -55,6 +55,17 @@ flights go on and where they came from, without asking anybody.
 - **When it counts:** from the second flight on the same way, seen for most of it. A line is forgotten when nobody has flown
   it for 200 days, a callsign after 60.
 
+### Air corridors
+
+From the same flights the server learns where airliners fly at all, whatever they come from and go to. A flight between two
+airports that too few were seen between follows these, and the apps can show them on the map.
+
+- **What is kept:** places above 8,000 feet, and for each the direction of flight, about how many passed and on which day the
+  last one did. It is in `DATA_DIR/corridors.gz`.
+- **What is not:** who passed, from where, to where or when. The same flights are left out as above.
+- **When it counts:** from the second flight for guesses, and from the third on the map. A flight counts half after 30
+  days, and a place that only one has passed is forgotten after 5.
+
 For the callsigns of flights that are over, the routes of every airline are fetched from GitHub once a day, one file a second
 at most. GitHub then learns nothing about who looks at what.
 

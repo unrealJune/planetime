@@ -207,11 +207,11 @@ public sealed class KnownWays(Airports airports, TimeProvider clock)
             if (fit > most) (best, most, piece, into) = (way, fit, nearest, intoNm);
         }
         if (best is null) return null;
-        if (!back) return new Followed(best, best.Line, piece, into, lat, lon);
+        if (!back) return new Followed(best.Flights, best.Line, piece, into, lat, lon);
 
         Spot[] reversed = [.. best.Line];
         Array.Reverse(reversed);
-        return new Followed(best, reversed, reversed.Length - 2 - piece, Lines.Distance(best.Line[piece], best.Line[piece + 1]) - into, lat, lon);
+        return new Followed(best.Flights, reversed, reversed.Length - 2 - piece, Lines.Distance(best.Line[piece], best.Line[piece + 1]) - into, lat, lon);
     }
 
     // ---------------------------------------------------------------- over a restart
@@ -250,9 +250,9 @@ public sealed class Followed
     private readonly int _piece;
     private readonly double _into, _lat, _lon, _north, _east, _aside;
 
-    internal Followed(KnownWay way, Spot[] line, int piece, double into, double lat, double lon)
+    internal Followed(int flights, Spot[] line, int piece, double into, double lat, double lon)
     {
-        (Flights, _line, _piece, _into, _lat, _lon) = (way.Flights, line, piece, into, lat, lon);
+        (Flights, _line, _piece, _into, _lat, _lon) = (flights, line, piece, into, lat, lon);
         RemainingNm = Lines.Length(line.AsSpan(piece)) - into;
         LengthNm = Lines.Length(line);
         var (onLat, onLon, _) = Lines.Onward(line, piece, into, 0);

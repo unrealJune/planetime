@@ -1,4 +1,4 @@
-import type { Airport, TrailPoint } from './api';
+import type { Airport, Detail, TrailPoint } from './api';
 import { distanceNm, greatCircle, type Position, unwrap, wrapLon } from './geo';
 
 /** Recorded points are a few minutes apart at most. After a longer silence nobody saw where it went. */
@@ -63,6 +63,21 @@ export function wayBehind(
     } else seen.at(-1)!.push(b);
   }
   return { seen, unseen, open: !from && (first[2] ?? 0) >= CLIMBING_FT };
+}
+
+/** Ways that somebody has flown before, for the parts of a flight that nobody has seen. */
+export interface Ways {
+  /** From the origin to where it was first heard. */
+  before: Position[];
+  /** From the aircraft to the destination. */
+  ahead: Position[];
+}
+
+/** How earlier flights between the two airports went, and where too few did, along the corridors that others take. */
+export function waysOf(detail: Pick<Detail, 'usual' | 'corridor'> | null): Ways | null {
+  const { before = [], ahead = [] } = detail?.usual ?? {};
+  const on = ahead.length > 1 ? ahead : (detail?.corridor ?? []);
+  return before.length || on.length ? { before, ahead: on } : null;
 }
 
 /** The way still to go: as flights usually go from here if that is known, else the shortest. */

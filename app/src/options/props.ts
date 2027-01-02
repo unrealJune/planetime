@@ -18,4 +18,7 @@ export const UNITS: { value: Settings['units']; label: string; example: string }
   { value: 'imperial', label: 'Imperial', example: 'ft · mph · mi' },
 ];
 
+/** What the switch for them says. */
+export const CORRIDORS = 'Where airliners usually fly';
+
 export const hostOf = (url: string) => url.replace(/^https?:\/\//, '');

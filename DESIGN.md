@@ -41,10 +41,12 @@ platform's controls, so it changes with the platform.
   says "Estimated" and when it was last heard from. When a report comes, it flies over to where it really is.
 - The way behind is one line from the airport to the aircraft: strong where somebody saw it, and faint where nobody did,
   mostly over oceans. The way ahead is dashed. Faint and dashed are how earlier flights between the two airports went,
-  or the shortest way while too few were seen. The sheet says which, because neither is what this flight has filed. When
+  where too few were seen the air corridors that other flights take, or else the shortest way. The sheet says which, because neither is what this flight has filed. When
   nobody knows where a flight came from, its line fades in, so that it doesn't look as if it had begun in the sky.
 - The sheet of a flight has its climb and descent as a curve, in the same colors. What nobody has seen yet, or at all, is
   dashed: up to the filed altitude, level, and down at three degrees.
+- Air corridors are a layer to switch on: quiet blue lines under everything that flies, wider and stronger where more do,
+  and with their direction from close up. They belong to the map. Nothing about them can be tapped.
 - A whole route fits on a phone, from Tokyo to London, between the search bar and the sheet.
 - The map turns with two fingers. A compass appears once it isn't facing north, and a tap faces it north again.
 

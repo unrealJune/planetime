@@ -12,7 +12,7 @@ namespace Planetime.Server.Ways;
 /// guessed, and whoever isn't an airline are left out, and so is everybody whom a source leaves out.
 /// </summary>
 public sealed class Learner(
-    KnownWays known, WaysFile file, AircraftStore store, Borders borders, IEnumerable<Feed> feeds, SwimClient swim, Routes routes, Airlines airlines, Airports airports,
+    KnownWays known, WaysFile file, Corridors corridors, CorridorsFile corridorsFile, AircraftStore store, Borders borders, IEnumerable<Feed> feeds, SwimClient swim, Routes routes, Airlines airlines, Airports airports,
     TimeProvider clock, ILogger<Learner> logger) : BackgroundService
 {
     private static readonly TimeSpan Every = TimeSpan.FromMinutes(1);
@@ -34,9 +34,11 @@ public sealed class Learner(
     private readonly Dictionary<string, (Leg Leg, TrailPoint[] Trail)> _halves = [];
     /// <summary>When each callsign's last flight that was learned from ended. One can look over and go on, and is still one flight.</summary>
     private readonly Dictionary<string, long> _learned = [];
+    /// <summary>Until when each callsign's flight is already in the corridors. It can come in two halves, or twice.</summary>
+    private readonly Dictionary<string, long> _passed = [];
     private Circle[] _circles = [];
     private DateTimeOffset _lookOverAt, _saveAt;
-    private long _saved;
+    private long _saved, _savedCorridors;
 
     private long Now => clock.GetUtcNow().ToUnixTimeMilliseconds();
 
@@ -47,9 +49,11 @@ public sealed class Learner(
         // Nobody waits for these, and they would bury the traces of what somebody waited for.
         using var untraced = new Activity("learn").SetParentId(ActivityTraceId.CreateRandom(), ActivitySpanId.CreateRandom(), ActivityTraceFlags.None).Start();
         file.Load(known);
-        (_saved, _saveAt) = (known.Changes, clock.GetUtcNow() + SaveEvery);
+        corridorsFile.Load(corridors);
+        (_saved, _savedCorridors, _saveAt) = (known.Changes, corridors.Changes, clock.GetUtcNow() + SaveEvery);
         store.KeepFinished = true;
         if (known.Pairs > 0) logger.LogInformation("Knows the usual ways between {Pairs} pairs of airports, and where {Callsigns} callsigns go", known.Pairs, known.Callsigns);
+        if (corridors.Count is > 0 and var places) logger.LogInformation("Knows {Places} places on air corridors", places);
         while (true)
         {
             await Task.Delay(Every, clock, stopping).ConfigureAwait(ConfigureAwaitOptions.SuppressThrowing);
@@ -95,10 +99,20 @@ public sealed class Learner(
         {
             if (Now - at > LongestFlight) _learned.Remove(callsign);
         }
-        if (known.Changes == _saved) return;
-        _saved = known.Changes;
-        known.Tidy();
-        file.Save(known);
+        foreach (var (callsign, at) in _passed)
+        {
+            if (Now - at > LongestFlight) _passed.Remove(callsign);
+        }
+        if (known.Changes != _saved)
+        {
+            _saved = known.Changes;
+            known.Tidy();
+            file.Save(known);
+        }
+        if (corridors.Changes == _savedCorridors) return;
+        corridors.Tidy();
+        _savedCorridors = corridors.Changes;
+        corridorsFile.Save(corridors);
     }
 
     /// <summary>One flight that others have seen land.</summary>
@@ -106,7 +120,9 @@ public sealed class Learner(
     {
         if (FlightNumbers.Read(callsign, airlines) is null) return;
         var flight = Flown.LastFlight(trail);
-        if (flight.Count < 2 || IsLearned(callsign, flight)) return;
+        if (flight.Count < 2) return;
+        Pass(callsign, flight);
+        if (IsLearned(callsign, flight)) return;
 
         // It may have set out where our own service saw it.
         if (_halves.TryGetValue(callsign, out var half) && half.Trail[^1].At < flight[0].At && flight[0].At - half.Trail[0].At < LongestFlight)
@@ -133,6 +149,14 @@ public sealed class Learner(
         }
         // Having seen where it goes more than once, less of a flight will do.
         if (Flown.Which(known.LegsOf(callsign), flight) is { } habit) Learn(callsign, habit, flight);
+    }
+
+    /// <summary>A corridor is where flights were, wherever they came from, so this needs no airports.</summary>
+    private void Pass(string callsign, IReadOnlyList<TrailPoint> flight)
+    {
+        var since = _passed.GetValueOrDefault(callsign);
+        corridors.Learn([.. flight.SkipWhile(point => point.At < since)]);
+        _passed[callsign] = Math.Max(since, flight[^1].At);
     }
 
     private bool Learn(string callsign, Leg leg, IReadOnlyList<TrailPoint> flight)
@@ -182,9 +206,12 @@ public sealed class Learner(
 
     private async Task AskAsync(string callsign, CancellationToken stopping)
     {
-        if (await swim.FindAsync(callsign, stopping) is not { } filed || airports.Find(filed.Origin) is not { } from || airports.Find(filed.Destination) is not { } to) return;
-        var (leg, flight) = (new Leg(from, to), Flown.LastFlight(filed.Track));
-        if (flight.Count < 2 || IsLearned(callsign, flight)) return;
+        if (await swim.FindAsync(callsign, stopping) is not { } filed) return;
+        var flight = Flown.LastFlight(filed.Track);
+        if (flight.Count < 2) return;
+        Pass(callsign, flight);
+        if (airports.Find(filed.Origin) is not { } from || airports.Find(filed.Destination) is not { } to || IsLearned(callsign, flight)) return;
+        var leg = new Leg(from, to);
         if (!borders.IsKept(from.Lat, from.Lon) && store.Before(callsign, flight[0].At, LongestFlight) is { Count: > 0 } before) flight = [.. Flown.LastFlight(before), .. flight];
         if (Learn(callsign, leg, flight) || borders.IsKept(to.Lat, to.Lon)) return;
 

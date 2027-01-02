@@ -1,4 +1,5 @@
 import type {
+  ExpressionSpecification,
   LineLayerSpecification,
   SymbolLayerSpecification,
 } from '@maplibre/maplibre-gl-style-spec';
@@ -6,7 +7,15 @@ import type {
 import { altitudeColor, type MapPalette } from './palette';
 
 /** In drawing order: the first is under all the others. */
-export const SOURCES = ['unseen', 'ahead', 'flown', 'tip', 'traffic', 'chosen'] as const;
+export const SOURCES = [
+  'corridors',
+  'unseen',
+  'ahead',
+  'flown',
+  'tip',
+  'traffic',
+  'chosen',
+] as const;
 export type SkySource = (typeof SOURCES)[number];
 
 export type SkyLayer = (
@@ -54,7 +63,60 @@ export function skyLayers(look: Look): SkyLayer[] {
     'icon-ignore-placement': true,
   } satisfies SymbolLayerSpecification['layout'];
 
+  const strength = ['get', 'strength'] satisfies ExpressionSpecification;
+  const wide = (least: number, most: number): ExpressionSpecification => [
+    '+',
+    least,
+    ['*', most - least, strength],
+  ];
+
   const all: SkyLayer[] = [
+    {
+      id: 'corridors',
+      source: 'corridors',
+      type: 'line',
+      // Round ends would overlap, and show as dots.
+      layout: { 'line-cap': 'butt', 'line-join': 'round' },
+      paint: {
+        'line-color': palette.corridor,
+        'line-opacity': ['interpolate', ['linear'], strength, 0.1, 0.3, 1, 0.9],
+        'line-width': [
+          'interpolate',
+          ['linear'],
+          ['zoom'],
+          2,
+          wide(0.5, 1.25),
+          6,
+          wide(0.9, 3),
+          10,
+          wide(1.5, 6),
+        ],
+      },
+    },
+    {
+      // Which way they fly there.
+      id: 'corridors-course',
+      source: 'corridors',
+      type: 'symbol',
+      minzoom: 6,
+      layout: {
+        'symbol-placement': 'line',
+        'symbol-spacing': 140,
+        'text-field': '›',
+        'text-font': ['Inter SemiBold'],
+        'text-size': 18,
+        'text-keep-upright': false,
+        'text-rotation-alignment': 'map',
+        // It is part of the line, and no reason to leave out a name.
+        'text-allow-overlap': true,
+        'text-ignore-placement': true,
+      },
+      paint: {
+        'text-color': palette.corridor,
+        'text-halo-color': palette.halo,
+        'text-halo-width': 1.5,
+      },
+    },
     { id: 'unseen', source: 'unseen', type: 'line', layout: round, paint: unseen },
     {
       id: 'ahead',

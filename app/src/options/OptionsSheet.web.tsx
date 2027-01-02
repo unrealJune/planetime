@@ -6,7 +6,7 @@ import { Icon } from '@/web/Icon';
 import { useKey } from '@/web/useKey';
 import { usePresence } from '@/web/usePresence';
 
-import { MAPS, type OptionsSheetProps, UNITS } from './props';
+import { CORRIDORS, MAPS, type OptionsSheetProps, UNITS } from './props';
 
 /** Beside the map, never over the middle of it: a change shows as it is made. */
 export function OptionsSheet({ open, onClose, onGone }: OptionsSheetProps) {
@@ -77,6 +77,14 @@ function Options() {
         on={s.ground}
         onChange={(ground) => settings.set({ ground })}
       />
+      {info.features.corridors && (
+        <Switch
+          label="Air corridors"
+          more={CORRIDORS}
+          on={s.corridors}
+          onChange={(corridors) => settings.set({ corridors })}
+        />
+      )}
 
       <span className="micro">Units</span>
       <Choice

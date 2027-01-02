@@ -93,6 +93,8 @@ foreach (var source in feeds.Sources.Where(source => source.Enabled))
 builder.Services.AddSingleton<Borders>();
 builder.Services.AddSingleton<Itineraries>();
 builder.Services.AddSingleton<KnownWays>();
+builder.Services.AddSingleton<Corridors>();
+builder.Services.AddSingleton<CorridorMap>();
 builder.Services.AddSingleton<Estimates>();
 builder.Services.AddSingleton<AircraftStore>();
 builder.Services.AddSingleton<LiveFeed>();
@@ -115,6 +117,7 @@ builder.Services.AddSingleton<FlightDetails>();
 if (routes.Learn && replay == ReplayMode.Off)
 {
     builder.Services.AddSingleton<WaysFile>();
+    builder.Services.AddSingleton<CorridorsFile>();
     builder.Services.AddHostedService<Learner>();
 }
 builder.Services.AddSingleton<Search>();

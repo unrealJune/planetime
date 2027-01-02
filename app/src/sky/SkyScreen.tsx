@@ -1,12 +1,14 @@
 import * as Haptics from 'expo-haptics';
 import * as Location from 'expo-location';
 import { router, useLocalSearchParams } from 'expo-router';
-import { useEffect, useEffectEvent, useRef, useState } from 'react';
+import { useEffect, useEffectEvent, useMemo, useRef, useState } from 'react';
 import { Linking, Platform, StyleSheet, useColorScheme, View } from 'react-native';
 
 import type { Aircraft, Airport, TrailPoint } from '@/core/api';
 import { titleOf } from '@/core/describe';
 import type { Bounds, Position } from '@/core/geo';
+import { waysOf } from '@/core/path';
+import { useCorridors } from '@/data/corridors';
 import { serverNow, useDetail, useSky } from '@/data/sky';
 import { FlightSheet } from '@/flight/FlightSheet';
 import { useMapPalette } from '@/map/palette';
@@ -35,6 +37,8 @@ export function SkyScreen() {
   const sheets = useSheets();
   const { glide, feed, trouble } = useSky(bounds);
   const { detail, lost } = useDetail(selected?.hex ?? null, glide);
+  const corridors = useCorridors(bounds);
+  const ways = useMemo(() => waysOf(detail), [detail]);
   const aircraft = detail?.aircraft ?? selected;
   const system = useColorScheme();
   // Behind the status bar is the map, except where search takes the whole screen.
@@ -95,7 +99,7 @@ export function SkyScreen() {
     const ends = [flight?.origin, flight?.destination].map(
       (a) => a && ([a.lon, a.lat] as Position)
     );
-    const { before = [], ahead = [] } = detail?.usual ?? {};
+    const { before, ahead } = ways ?? { before: [], ahead: [] };
     map.current?.showRoute(
       [ends[0], ...before, here as Position, ...ahead, ends[1]].filter((p) => p != null)
     );
@@ -141,7 +145,8 @@ export function SkyScreen() {
         selected={selected?.hex ?? null}
         label={aircraft && (aircraft.callsign ?? titleOf(aircraft, detail))}
         trail={detail?.trail ?? NO_TRAIL}
-        usual={detail?.usual ?? null}
+        ways={ways}
+        corridors={corridors}
         origin={flight?.origin ?? null}
         destination={flight?.destination ?? null}
         covered={covered}

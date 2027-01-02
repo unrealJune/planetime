@@ -4,6 +4,7 @@ using Planetime.Server.Geo;
 using Planetime.Server.Liveries;
 using Planetime.Server.Logos;
 using Planetime.Server.Photos;
+using Planetime.Server.Ways;
 
 namespace Planetime.Server.Endpoints;
 
@@ -17,6 +18,7 @@ public static class AircraftEndpoints
         var api = app.MapGroup("/api/v1");
         api.MapGet("/aircraft", LookAsync);
         api.MapGet("/aircraft/{hex}", OpenAsync);
+        api.MapGet("/corridors", Corridors);
         api.MapGet("/aircraft/{hex}/photo", PhotoAsync);
         api.MapGet("/photos/{id:long}", ImageAsync);
         api.MapGet("/aircraft/{hex}/livery", LiveryAsync);
@@ -39,6 +41,25 @@ public static class AircraftEndpoints
             feed = seen.Feed,
             truncated = seen.Aircraft.Count > shown.Count,
             aircraft = shown,
+        });
+    }
+
+    /// <summary>As GeoJSON, which a map takes as it is. What is equally busy goes in one piece, and the busiest is drawn last, over the others.</summary>
+    private static IResult Corridors(string? bbox, CorridorMap map, HttpResponse response)
+    {
+        if (!Bbox.TryParse(bbox, out var view)) return Problem(400, "bbox must be west,south,east,north in degrees.");
+        var (lanes, truncated) = map.In(view);
+        response.Headers.CacheControl = "private, max-age=300";
+        return Results.Json(new
+        {
+            type = "FeatureCollection",
+            truncated,
+            features = lanes.GroupBy(lane => lane.Strength).OrderBy(equal => equal.Key).Select(equal => new
+            {
+                type = "Feature",
+                properties = new { strength = Math.Round(equal.Key, 2) },
+                geometry = new { type = "MultiLineString", coordinates = equal.Select(lane => lane.Line.Select(spot => new[] { Math.Round(spot.Lon, 3), Math.Round(spot.Lat, 3) })) },
+            }),
         });
     }
 

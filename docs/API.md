@@ -67,6 +67,7 @@ What the app needs before sign-in.
     "logos": true,
     "flightPlans": true,
     "liveries": true,
+    "corridors": true,
     "telemetry": false
   },
   "attribution": [
@@ -129,9 +130,9 @@ for later. A view that takes several requests fills from the middle outward, one
 ```
 
 - `estimatedSince` is null for a position that was reported. Otherwise nobody has reported this aircraft since then, and
-  the server has flown it on from there: as flights on its route usually go where that is known, else straight to its
-  destination, else straight ahead. `positionAt` is then
-  the moment the estimate is for, and `lat`, `lon`, `track` and `altitude` are as good as the guess.
+  the server has flown it on from there: as flights on its route usually go where that is known, else along the air
+  corridor that it is in, else straight to its destination, else straight ahead. `positionAt` is then the moment the
+  estimate is for, and `lat`, `lon`, `track` and `altitude` are as good as the guess.
 - An answer is complete for its box. An aircraft that an app still shows there and that isn't in it has landed or left.
   (Not when `truncated`, and not with `known`.)
 - `feed.state`: `live` · `slowed` (pacing to stay inside the daily limit) · `exhausted` (limit reached, data is
@@ -201,6 +202,7 @@ source is asked again after 30 s at the earliest, however often an app comes bac
     "before": [[-81.309, 28.4294], [-82.1, 31.02], [-84.5123, 39.1021]],
     "ahead": [[-84.6012, 39.2234], [-84.6678, 39.0488]]
   },
+  "corridor": null,
   "progress": {
     "fraction": 0.97,
     "flownNm": 658,
@@ -228,8 +230,12 @@ source is asked again after 30 s at the earliest, however often an app comes bac
     where nobody usually flies.
   - `ahead`: from the aircraft to the destination. Empty for the last miles, and when the aircraft is on no usual way.
   - Null without a route, on the ground, when fewer than 2 flights were seen on a way, and when both lines would be empty.
-- `progress` is null without a route. Distances and the time are along the usual way where there is one, else along the
-  great circle. None of it is a filed time.
+- `corridor`: from the aircraft to the destination along the [air corridors](#get-apiv1corridorsbboxwestsoutheastnorth) that
+  other flights take, whatever they come from and go to. It is there when `usual.ahead` isn't, and is a line like that one,
+  with the same honesty: it isn't what this flight has filed. Null without a route, on the ground, when hardly anybody was
+  seen on the way there, and for the last miles.
+- `progress` is null without a route. Distances and the time are along the usual way where there is one, else along
+  `corridor`, else along the great circle. None of it is a filed time.
 - `plan` comes from the SWIM service. It is null without one, and when nobody has filed a plan under that callsign.
   When it is there, its origin and destination win over the free route and `routeConfidence` is `filed`. `status` is
   `Scheduled`, `En route`, `Landed`, `Canceled` or null. Any of the times may be null:
@@ -283,6 +289,36 @@ is off.
 404 when there is no freely licensed photo of that registration; `author` is null when its page names nobody.
 `GET /api/v1/photos/{id}` returns the image (cached on disk); it only serves ids this server has already
 resolved. Either may answer 503: try again later, it doesn't mean there is no photo.
+
+## `GET /api/v1/corridors?bbox=west,south,east,north`
+
+Where airliners usually fly, as GeoJSON that a map can take as it is. `bbox` may cross the antimeridian.
+
+```json
+{
+  "type": "FeatureCollection",
+  "truncated": false,
+  "features": [
+    {
+      "type": "Feature",
+      "properties": { "strength": 0.62 },
+      "geometry": {
+        "type": "MultiLineString",
+        "coordinates": [[[6.012, 50.031], [8.44, 50.02], [11.002, 49.973]]]
+      }
+    }
+  ]
+}
+```
+
+- Every line runs in the direction of flight. Two ways along one airway are two lines.
+- `strength` is how busy they are, from above 0 to 1 for the busiest in the world, on a logarithmic scale. There is one
+  feature for each of at most 8 strengths, the busiest last, so that it is drawn over the others. At least 3 flights were
+  seen on each line, and nothing says who they were.
+- At most 12,000 places, the busiest lines first; `truncated` says that there are more. Zoomed in, there are more of them,
+  and finer ones. No line crosses the antimeridian.
+- They change over days, and an answer is good for 5 minutes.
+- Empty while nothing has been learned. `features.corridors` in `/info` is false on a server that doesn't learn.
 
 ## `GET /api/v1/airlines/{icao}/logo`
 

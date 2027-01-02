@@ -1,4 +1,4 @@
-import type { Detail, Livery, Photo, SearchResults, ServerInfo, Sky } from '@/core/api';
+import type { Corridors, Detail, Livery, Photo, SearchResults, ServerInfo, Sky } from '@/core/api';
 import type { Bounds } from '@/core/geo';
 import { traceparent } from '@/core/otlp';
 
@@ -135,6 +135,16 @@ export class Client {
       known ? 'sky_known' : 'sky',
       '/api/v1/aircraft',
       `/api/v1/aircraft?bbox=${bounds.map((v) => v.toFixed(4)).join(',')}${known ? '&known=true' : ''}`,
+      signal
+    );
+  }
+
+  /** Where airliners usually fly. */
+  corridors(bounds: Bounds, signal?: AbortSignal) {
+    return this.get<Corridors>(
+      'corridors',
+      '/api/v1/corridors',
+      `/api/v1/corridors?bbox=${bounds.map((v) => v.toFixed(2)).join(',')}`,
       signal
     );
   }

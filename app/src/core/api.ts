@@ -116,6 +116,11 @@ export interface Usual {
   ahead: [number, number][];
 }
 
+/** Where airliners usually fly, as GeoJSON for the map. `strength` is how busy, from above 0 to 1. */
+export type Corridors = GeoJSON.FeatureCollection<GeoJSON.MultiLineString, { strength: number }> & {
+  truncated: boolean;
+};
+
 export interface Detail {
   now: number;
   refreshAfterMs: number;
@@ -126,6 +131,8 @@ export interface Detail {
   trail: TrailPoint[];
   /** Missing from a server older than 0.7. */
   usual?: Usual | null;
+  /** From the aircraft to the destination along the corridors that other flights take. Missing from a server older than 0.9. */
+  corridor?: [number, number][] | null;
   progress: {
     fraction: number;
     flownNm: number;
@@ -178,6 +185,8 @@ export interface ServerInfo {
     flightPlans: boolean;
     /** Missing on a server from before it existed, and so is what the server remembers of the sky. */
     liveries?: boolean;
+    /** Missing on a server from before it existed. */
+    corridors?: boolean;
     /** Missing on a server from before it existed. */
     telemetry?: boolean;
   };

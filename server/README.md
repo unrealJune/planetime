@@ -61,6 +61,9 @@ asking anybody. [What is kept and what isn't](../docs/DATA-SOURCES.md#usual-ways
 - `KnownWays` puts flights on the same way together, and finds the way that an aircraft is on. Two flights make a way.
 - `WaysFile` writes all of it to `DATA_DIR/ways.gz` every hour and when the server stops. With 40,000 pairs of airports that
   is 6 MB, and 25 MB in memory. It never grows beyond 120,000 lines.
+- `Corridors` keeps where airliners fly at all, as places with a direction, and follows them from any of these to an
+  airport. `CorridorLines` strings them together for the map, and `CorridorMap` hands out what is in view. With as many as it
+  ever keeps, 300,000 places, that is 8 MB in memory and 2 MB in `DATA_DIR/corridors.gz`.
 
 ## Configuration
 
@@ -87,7 +90,7 @@ Any setting works in `appsettings.json` or as an environment variable with `__` 
 | `Map:TilesUrl`, `Map:MaxZoom`, `Map:Attribution` | OpenFreeMap, `14` | Any tiles in the OpenMapTiles schema |
 | `Photos:Enabled`, `Photos:CacheMegabytes` | `true`, `500` | |
 | `Liveries:Enabled`, `Liveries:CacheMegabytes` | `true`, `200` | Drawings of single aircraft from everylivery.com |
-| `Routes:Learn` | `true` | Write down which ways airline flights take, and use them |
+| `Routes:Learn` | `true` | Write down which ways and air corridors airline flights take, and use them |
 | `OpenSky:Enabled` | `false` | Where a flight was before this server saw it, from OpenSky. Read [who may use it](../docs/DATA-SOURCES.md#the-opensky-network) first |
 | `Logos:UrlTemplate` | kiwi.com | With `{iata}` or `{icao}`; empty turns logos off |
 | `Web:ConnectTo:0` … | | Further origins the web app may connect to; see below |

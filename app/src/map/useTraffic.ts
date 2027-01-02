@@ -1,11 +1,11 @@
 import { useEffect, useEffectEvent, useMemo, useRef, useState } from 'react';
 import { AppState } from 'react-native';
 
-import type { Airport, TrailPoint, Usual } from '@/core/api';
+import type { Airport, Corridors, TrailPoint } from '@/core/api';
 import { distanceNm, greatCircle, grow, type Position, unwrap } from '@/core/geo';
 import { BLEND_MS, type Drawn, frameInterval, type Glide } from '@/core/glide';
 import type { Look } from '@/core/look';
-import { pieces, wayAhead, wayBehind } from '@/core/path';
+import { pieces, wayAhead, wayBehind, type Ways } from '@/core/path';
 import { serverNow } from '@/data/sky';
 
 import { NAMES_FROM, type SkySource } from './layers';
@@ -15,7 +15,8 @@ export interface TrafficProps {
   look: Look;
   selected: string | null;
   trail: TrailPoint[];
-  usual: Usual | null;
+  ways: Ways | null;
+  corridors: Corridors | null;
   origin: Airport | null;
   destination: Airport | null;
   ground: boolean;
@@ -85,19 +86,19 @@ export function useTraffic(props: TrafficProps): Record<SkySource, GeoJSON.Featu
   const ahead = useRef<{
     from: Position;
     to: Airport;
-    usual: Usual | null;
+    ways: Ways | null;
     line: GeoJSON.FeatureCollection;
   }>(null);
 
   /** The way ahead hardly changes, and its old end is hidden under the trail. So it is made anew only now and then. */
-  const wayTo = (to: Airport, usual: Usual | null, from: Position) => {
+  const wayTo = (to: Airport, ways: Ways | null, from: Position) => {
     const old = ahead.current;
     // Eight points on the screen.
     const far = (8 * 42 * Math.cos((look.lat * Math.PI) / 180)) / 2 ** look.zoom;
-    if (old?.to.icao === to.icao && old.usual === usual && distanceNm(old.from, from) < far)
+    if (old?.to.icao === to.icao && old.ways === ways && distanceNm(old.from, from) < far)
       return old.line;
-    const line_ = collection([line(wayAhead(from, [to.lon, to.lat], usual?.ahead))]);
-    ahead.current = { from, to, usual, line: line_ };
+    const line_ = collection([line(wayAhead(from, [to.lon, to.lat], ways?.ahead))]);
+    ahead.current = { from, to, ways, line: line_ };
     return line_;
   };
 
@@ -136,7 +137,7 @@ export function useTraffic(props: TrafficProps): Record<SkySource, GeoJSON.Featu
                 }),
           ])
         : EMPTY,
-      ahead: flying ? wayTo(to, props.usual, me.position) : EMPTY,
+      ahead: flying ? wayTo(to, props.ways, me.position) : EMPTY,
     });
   });
 
@@ -184,10 +185,10 @@ export function useTraffic(props: TrafficProps): Record<SkySource, GeoJSON.Featu
       unwatch.forEach((stop) => stop());
       sub.remove();
     };
-  }, [glide, look, selected, trail, props.usual, props.destination, props.ground, props.callsigns]);
+  }, [glide, look, selected, trail, props.ways, props.destination, props.ground, props.callsigns]);
 
   const behind = useMemo(() => {
-    const { seen, unseen, open } = wayBehind(props.origin, trail, props.usual?.before);
+    const { seen, unseen, open } = wayBehind(props.origin, trail, props.ways?.before);
     const flown = seen.flatMap((part, i) => {
       const fades = open && i === 0;
       const points = unwrap(part.map(([lon, lat]) => [lon, lat]));
@@ -208,7 +209,7 @@ export function useTraffic(props: TrafficProps): Record<SkySource, GeoJSON.Featu
       flown: collection(flown),
       unseen: collection(unseen.map(({ way, altitude }) => line(way, { alt: altitude ?? 0 }))),
     };
-  }, [trail, props.usual, props.origin, altitudeColors]);
+  }, [trail, props.ways, props.origin, altitudeColors]);
 
-  return { ...frame, ...behind };
+  return { ...frame, ...behind, corridors: props.corridors ?? EMPTY };
 }
