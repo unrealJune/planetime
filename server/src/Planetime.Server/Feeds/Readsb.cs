@@ -12,6 +12,7 @@ public sealed record Aircraft
     public string? Registration { get; init; }
     public string? TypeCode { get; init; }
     public required string Shape { get; init; }
+    public string? Outline { get; init; }
     public required double Lat { get; init; }
     public required double Lon { get; init; }
     public double? Track { get; init; }
@@ -52,13 +53,16 @@ public static class Readsb
         var onGround = entry.AltBaro.ValueKind == JsonValueKind.String && entry.AltBaro.GetString() == "ground";
         var altitude = entry.AltBaro.ValueKind == JsonValueKind.Number ? entry.AltBaro.GetDouble() : entry.AltGeom;
         var type = Text(entry.Type);
+        var known = types.Find(type);
+        var shape = Shapes.Of(entry.Category, known);
         return new Aircraft
         {
             Hex = entry.Hex.ToLowerInvariant(),
             Callsign = Text(entry.Flight),
             Registration = Text(entry.Registration),
             TypeCode = type,
-            Shape = Shapes.Of(entry.Category, types.Find(type)),
+            Shape = shape,
+            Outline = Shapes.OutlineOf(shape, known),
             Lat = Math.Round(lat, 5),
             Lon = Math.Round(lon, 5),
             Track = (entry.Track ?? entry.TrueHeading) is { } track ? Math.Round(track, 1) : null,

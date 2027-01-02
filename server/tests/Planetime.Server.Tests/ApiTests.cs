@@ -20,7 +20,7 @@ public sealed class ApiTests
         Assert.Equal("""{"state":"live","source":"adsb.fi","ageMs":0,"remainingToday":400,"limitToday":500}""", body.GetProperty("feed").GetRawText());
         Assert.Equal(5000, body.GetProperty("refreshAfterMs").GetInt64());
         Assert.Equal(
-            $$"""{"hex":"a44cfd","callsign":"DAL2824","registration":"N3764D","typeCode":"B738","shape":"jet","lat":39.2234,"lon":-84.6012,"track":231,"altitude":2725,"onGround":false,"speed":169,"verticalRate":-704,"positionAt":{{app.Clock.Ms - 247}},"estimatedSince":null,"emergency":null,"military":false}""",
+            $$"""{"hex":"a44cfd","callsign":"DAL2824","registration":"N3764D","typeCode":"B738","shape":"jet","outline":null,"lat":39.2234,"lon":-84.6012,"track":231,"altitude":2725,"onGround":false,"speed":169,"verticalRate":-704,"positionAt":{{app.Clock.Ms - 247}},"estimatedSince":null,"emergency":null,"military":false}""",
             Assert.Single(body.GetProperty("aircraft").EnumerateArray()).GetRawText());
         Assert.StartsWith("https://opendata.adsb.fi/api/v3/lat/", Assert.Single(app.Feed.Urls));
     }

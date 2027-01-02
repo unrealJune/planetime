@@ -47,7 +47,7 @@ function plane({ aircraft: a, position, track, freshness }: Drawn): GeoJSON.Feat
     id: a.hex,
     properties: {
       hex: a.hex,
-      icon: `plane-${a.shape}`,
+      icon: `plane-${a.outline ?? a.shape}`,
       name: a.callsign ?? a.registration ?? '',
       track,
       alt: a.altitude ?? 0,

@@ -1,6 +1,6 @@
 import { useEffect, useEffectEvent } from 'react';
 
-import type { Aircraft, Shape } from '@/core/api';
+import type { Aircraft } from '@/core/api';
 import { type Glide, GUESS_FRESHNESS } from '@/core/glide';
 import { serverNow } from '@/data/sky';
 import * as Planes from '../../modules/planetime-planes';
@@ -8,7 +8,7 @@ import * as Planes from '../../modules/planetime-planes';
 import { PLANE_HALO, PLANE_SIZES } from './layers';
 import { colorAt, colorNumber, type MapPalette } from './palette';
 
-const CELLS = new Map(Planes.SHAPES.map((shape, i) => [shape as Shape, i]));
+const CELLS = new Map(Planes.SHAPES.map((shape, i) => [shape, i]));
 const OTHER = CELLS.get('unknown')!;
 /** The color of an altitude is worked out once for every so many feet. */
 const STEP_FT = 250;
@@ -38,7 +38,7 @@ export function pack(
         dTrack,
         paint(fix),
         strength,
-        CELLS.get(fix.shape) ?? OTHER,
+        CELLS.get(fix.outline ?? fix.shape) ?? CELLS.get(fix.shape) ?? OTHER,
         fix.altitude ?? (fix.onGround ? -1 : 0),
       ],
       count++ * Planes.COLUMNS

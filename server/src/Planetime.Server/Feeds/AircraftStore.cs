@@ -365,6 +365,7 @@ public sealed class AircraftStore(TimeProvider clock, Estimates estimates)
                 Registration = aircraft.Registration ?? Latest.Registration,
                 TypeCode = aircraft.TypeCode ?? Latest.TypeCode,
                 Shape = aircraft.TypeCode is null && Latest.TypeCode is not null ? Latest.Shape : aircraft.Shape,
+                Outline = aircraft.TypeCode is null && Latest.TypeCode is not null ? Latest.Outline : aircraft.Outline,
             };
             Extend(Point(aircraft));
         }
