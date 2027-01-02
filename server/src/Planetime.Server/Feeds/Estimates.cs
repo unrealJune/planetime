@@ -35,6 +35,9 @@ public sealed class Estimates(Borders borders, Itineraries? itineraries = null)
     /// <summary>Coming down from higher, to a place that isn't known.</summary>
     private const double DescendingMinutes = 10;
 
+    /// <summary>Further out than this, flights follow the wind or go round a country, and where they head says more than where they end.</summary>
+    private const double StraightNm = 1_000;
+
     private const double ApproachNm = 40, ApproachKnots = 210, ArrivedNm = 3;
     private const double GainingMinutes = 10, ClimbingMinutes = 5;
     /// <summary>By then half of the turn towards the destination is done.</summary>
@@ -56,7 +59,8 @@ public sealed class Estimates(Borders borders, Itineraries? itineraries = null)
         if (last.Callsign is { } callsign && itineraries?.TryFind(callsign, out stops) == false) return null;
         if (stops is null || Legs.Choose(stops, last) is not var (leg, likely) || !likely) return Way.Unknown;
         var to = leg.Destination;
-        return new Way(to, Sphere.Bearing(last.Lat, last.Lon, to.Lat, to.Lon), Sphere.Distance(last.Lat, last.Lon, to.Lat, to.Lon));
+        var distance = Sphere.Distance(last.Lat, last.Lon, to.Lat, to.Lon);
+        return distance > StraightNm ? Way.Unknown : new Way(to, Sphere.Bearing(last.Lat, last.Lon, to.Lat, to.Lon), distance);
     }
 
     /// <summary>Whether a source may speak for an aircraft where it was last seen. One that stood in for another may not for long.</summary>

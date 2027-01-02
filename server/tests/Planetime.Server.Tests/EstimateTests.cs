@@ -1,6 +1,8 @@
 using System.Net;
 using Planetime.Server.Feeds;
+using Planetime.Server.Flights;
 using Planetime.Server.Geo;
+using Planetime.Server.Reference;
 using Planetime.Server.Swim;
 
 namespace Planetime.Server.Tests;
@@ -238,6 +240,28 @@ public sealed class KnownTests
         // To Boston, in the northeast.
         await FeedRig.Until(() => rig.Feed.Recall(atlanta).Aircraft is [{ Lat: > 34.5 }]);
         Assert.Single(rig.RouteFiles.Asked);
+    }
+
+    /// <summary>Seen on 2027-01-01: bound for Frankfurt in the northwest, and heading for the pole.</summary>
+    [Fact]
+    public async Task With_an_ocean_ahead_it_keeps_its_heading_even_when_its_route_is_known()
+    {
+        var rig = Rig(Sky.Plane("86e40e", 36.0145, 142.5451, "JAL407", speed: 585, track: 44.8));
+        rig.RouteFiles.Answer = _ => FakeNet.Csv("Callsign,Code,Number,AirlineCode,AirportCodes\r\nJAL407,JAL,407,JAL,RJAA-EDDF\r\n");
+        var seen = await rig.Feed.LookAsync(new Bbox(142, 35.5, 143, 36.5), Cancel);
+        IReadOnlyList<Airport>? stops = null;
+        await FeedRig.Until(() =>
+        {
+            // As each look at the map does.
+            rig.Itineraries.Want(seen.Aircraft, lookedAt: true);
+            return rig.Itineraries.TryFind("JAL407", out stops);
+        });
+        Assert.Equal(true, Legs.Choose(stops!, seen.Aircraft[0])?.Likely);
+
+        rig.Clock.Pass(900);
+        var there = Assert.Single(rig.Feed.Recall(new Bbox(130, 30, 160, 50)).Aircraft);
+        Assert.NotNull(there.EstimatedSince);
+        Assert.Equal(44.8, Sphere.Bearing(36.0145, 142.5451, there.Lat, there.Lon), 1);
     }
 }
 
