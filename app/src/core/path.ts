@@ -1,5 +1,5 @@
 import type { Airport, TrailPoint } from './api';
-import { distanceNm, greatCircle, type Position } from './geo';
+import { distanceNm, greatCircle, type Position, unwrap, wrapLon } from './geo';
 
 /** Recorded points are a few minutes apart at most. After a longer silence nobody saw where it went. */
 const SILENCE_MS = 20 * 60_000;
@@ -22,14 +22,21 @@ export interface Unseen {
 export interface Behind {
   /** What was seen, in one piece for each time somebody was listening. */
   seen: TrailPoint[][];
-  /** What lies between, the shortest way: from the airport to where it was first heard, and over every silence. */
+  /**
+   * What lies between: from the airport to where it was first heard, the way flights usually take if that is known and
+   * else the shortest, and the shortest over every silence.
+   */
   unseen: Unseen[];
   /** It begins in the middle of the sky, and nobody knows where it came from. */
   open: boolean;
 }
 
 /** The way an aircraft has come. On a long flight most of it is usually over places without a receiver. */
-export function wayBehind(origin: Airport | null, trail: TrailPoint[]): Behind {
+export function wayBehind(
+  origin: Airport | null,
+  trail: TrailPoint[],
+  before: Position[] = []
+): Behind {
   const first = trail[0];
   if (!first) return { seen: [], unseen: [], open: false };
   const seen: TrailPoint[][] = [[first]];
@@ -38,7 +45,11 @@ export function wayBehind(origin: Airport | null, trail: TrailPoint[]): Behind {
   const start: Position = [first[0], first[1]];
   const from: Position | null = origin && [origin.lon, origin.lat];
   if (from && distanceNm(from, start) > LEFT_NM)
-    unseen.push({ way: greatCircle(from, start), altitude: first[2] });
+    unseen.push({
+      // The trail may have grown at its beginning since. The two have to meet.
+      way: before.length > 1 ? unwrap([...before.slice(0, -1), start]) : greatCircle(from, start),
+      altitude: first[2],
+    });
 
   for (let i = 1; i < trail.length; i++) {
     const [a, b] = [trail[i - 1]!, trail[i]!];
@@ -52,6 +63,22 @@ export function wayBehind(origin: Airport | null, trail: TrailPoint[]): Behind {
     } else seen.at(-1)!.push(b);
   }
   return { seen, unseen, open: !from && (first[2] ?? 0) >= CLIMBING_FT };
+}
+
+/** The way still to go: as flights usually go from here if that is known, else the shortest. */
+export function wayAhead(from: Position, to: Position, usual: Position[] = []): Position[] {
+  if (usual.length < 2) return greatCircle(from, to);
+  // It began where the aircraft was when the server answered. What it has passed since is not ahead any more.
+  let next = 1;
+  while (next < usual.length - 1 && passed(from, usual[next - 1]!, usual[next]!)) next++;
+  return unwrap([from, ...usual.slice(next)]);
+}
+
+/** Whether `at` is beyond `b`, on the way there from `a`. */
+function passed(at: Position, a: Position, b: Position): boolean {
+  const narrow = Math.cos((b[1] * Math.PI) / 180);
+  const [x, y] = [wrapLon(b[0] - a[0]) * narrow, b[1] - a[1]];
+  return wrapLon(at[0] - b[0]) * narrow * x + (at[1] - b[1]) * y >= 0;
 }
 
 /** A piece of the way, to be drawn in one color. Strength is 1 where it isn't fading. */

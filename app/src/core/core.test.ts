@@ -4,7 +4,7 @@ import { emergencyOf, statusOf, timeOf } from './describe';
 import { boundsOf, distanceNm, greatCircle, grow, project, turn } from './geo';
 import { COAST_MS, frameInterval, Glide } from './glide';
 import { logsBody, scrub, traceparent, tracesBody } from './otlp';
-import { pieces, wayBehind } from './path';
+import { pieces, wayAhead, wayBehind } from './path';
 import { altitude, duration, speed, track, verticalRate } from './units';
 
 const MCO: [number, number] = [-81.309, 28.4294];
@@ -99,6 +99,42 @@ describe('the way behind', () => {
   test('over the Pacific it goes the short way', () => {
     const { unseen } = wayBehind(airport(139.78, 35.55), [at(-140, 50, 0)]);
     expect(unseen[0]!.way.at(-1)![0]).toBeCloseTo(220);
+  });
+  const rounded = (way: number[][]) =>
+    way.map((point) => point.map((x) => Math.round(x * 1e6) / 1e6));
+  test('where flights usually go, it goes there, and meets the trail', () => {
+    const usual: [number, number][] = [
+      [-73.78, 40.64],
+      [-50, 47],
+      [-12.3, 53.1],
+    ];
+    const { unseen } = wayBehind(JFK, [at(-12, 53, 0), at(-11.5, 53, 2)], usual);
+    expect(unseen).toHaveLength(1);
+    expect(rounded(unseen[0]!.way)).toEqual([
+      [-73.78, 40.64],
+      [-50, 47],
+      [-12, 53],
+    ]);
+    expect(wayBehind(JFK, [at(-12, 53, 0)], []).unseen[0]!.way.length).toBeGreaterThan(3);
+  });
+  test('ahead it goes as flights usually do, without what has been passed', () => {
+    const usual: [number, number][] = [
+      [170, 50],
+      [175, 51],
+      [-179, 52],
+      [-170, 52],
+    ];
+    expect(rounded(wayAhead([170.2, 50], [-170, 52], usual))).toEqual([
+      [170.2, 50],
+      [175, 51],
+      [181, 52],
+      [190, 52],
+    ]);
+    expect(wayAhead([176, 51.2], [-170, 52], usual)).toHaveLength(3);
+    // However far it is, the airport stays.
+    expect(rounded(wayAhead([-160, 52], [-170, 52], usual)).at(-1)).toEqual([-170, 52]);
+    expect(wayAhead([170, 50], [-170, 52]).length).toBeGreaterThan(2);
+    expect(wayAhead([170, 50], [-170, 52], [])).toEqual(wayAhead([170, 50], [-170, 52]));
   });
   test('a way from nowhere fades in, and every other one is drawn in full', () => {
     const trail = [at(0, 50, 0), at(1, 50, 5), at(8, 50, 40)];

@@ -1,6 +1,6 @@
 import type { Ref } from 'react';
 
-import type { Airport, TrailPoint } from '@/core/api';
+import type { Airport, TrailPoint, Usual } from '@/core/api';
 import type { Bounds, Position } from '@/core/geo';
 import type { Glide } from '@/core/glide';
 
@@ -21,6 +21,7 @@ export interface SkyMapProps {
   selected: string | null;
   label: string | null;
   trail: TrailPoint[];
+  usual: Usual | null;
   origin: Airport | null;
   destination: Airport | null;
   /** Height the sheet covers, so "the middle" is the middle of what can be seen. */

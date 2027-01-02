@@ -105,6 +105,15 @@ export interface Plan {
   filedAltitude: number | null;
 }
 
+/** How flights between these two airports usually get there. Not what this one has done or has filed. */
+export interface Usual {
+  flights: number;
+  /** From the origin to the first point of the trail. */
+  before: [number, number][];
+  /** From the aircraft to the destination. */
+  ahead: [number, number][];
+}
+
 export interface Detail {
   now: number;
   refreshAfterMs: number;
@@ -113,6 +122,8 @@ export interface Detail {
   flight: Flight | null;
   airframe: Airframe | null;
   trail: TrailPoint[];
+  /** Missing from a server older than 0.7. */
+  usual?: Usual | null;
   progress: {
     fraction: number;
     flownNm: number;
