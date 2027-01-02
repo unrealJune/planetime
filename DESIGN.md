@@ -29,12 +29,15 @@ platform's controls, so it changes with the platform.
 ## The map
 
 - It has its own light and dark, chosen apart from the app's: many people want a dark map all day.
-- Aircraft are white on the dark map and ink on the light one, with a halo so that they read over labels. The
-  silhouette says what kind: jet, heavy, regional, turboprop, light, helicopter and the rest.
+- Aircraft are colored by altitude, with a halo so that they read over labels. Somebody who turns that off gets them
+  white on the dark map and ink on the light one. The silhouette says what kind: jet, heavy, regional, turboprop,
+  light, helicopter and the rest.
 - One accent, mint `#61FFD5` on dark and teal `#00705A` on light: the selected aircraft, its trail and its
-  label. Coloring by altitude is an option, not the default.
+  label.
 - Aircraft glide between updates. After 45 seconds without news one holds still, then fades, then goes: old data
   has to look old.
+- An aircraft that nobody has reported for a while is where the server thinks it is, and is drawn fainter. Its sheet
+  says "Estimated" and when it was last heard from. When a report comes, it flies over to where it really is.
 - The map turns with two fingers. A compass appears once it isn't facing north, and a tap faces it north again.
 
 ## Words
@@ -53,8 +56,8 @@ dots `#191919`, the aircraft from `#66A6D9` at the tail to `#F2F6F2` at the nose
 `#468287` and `#28586A`. `tools/map/build-icon.mjs` draws all of it: the layers for Icon Composer, Android's
 adaptive and themed icons, the splash screen and the web's icons come from that one grid.
 
-The flip-dot board appears in the icon, on the welcome screen and as the call sign on the web. It is the one loud
-thing, so it is nowhere else.
+The flip-dot board appears in the icon, on the welcome screen and as the route of a flight, on every platform. It is
+the one loud thing, so it is nowhere else.
 
 ## Accessibility
 

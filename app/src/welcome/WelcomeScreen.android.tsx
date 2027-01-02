@@ -66,7 +66,7 @@ export function WelcomeScreen() {
                   capitalization: 'none',
                   imeAction: 'go',
                 }}
-                keyboardActions={{ onGo: w.connect }}
+                keyboardActions={{ onGo: () => w.connect(text.get()) }}
                 onValueChange={w.setAddress}
                 modifiers={[fillMaxWidth()]}
               >
@@ -81,7 +81,7 @@ export function WelcomeScreen() {
               </Text>
             ) : null}
             <Button
-              onClick={signingIn ? w.signIn : w.connect}
+              onClick={signingIn ? w.signIn : () => w.connect(text.get())}
               enabled={!w.busy}
               modifiers={[fillMaxWidth(), height(56)]}
             >

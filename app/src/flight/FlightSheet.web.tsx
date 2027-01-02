@@ -1,8 +1,7 @@
-import { type PointerEvent, useEffect, useMemo, useRef, useState } from 'react';
+import { type PointerEvent, useEffect, useRef, useState } from 'react';
 
 import type { Aircraft, Airline, Detail, Shape } from '@/core/api';
 import { emergencyOf, statusOf, subtitleOf, titleOf } from '@/core/describe';
-import { routeBoard } from '@/core/flipdot';
 import { altitude, speed, track } from '@/core/units';
 import { useSettings } from '@/data/settings';
 import { serverNow, useLivery, usePhoto } from '@/data/sky';
@@ -16,6 +15,7 @@ import { usePresence } from '@/web/usePresence';
 
 import type { FlightSheetProps } from './props';
 import { factsOf, legsOf, liveryWords, routeNoteOf } from './rows';
+import { useBoard } from './useBoard';
 
 /** An island beside the map, or over its lower edge in a narrow window, where it pulls up to full height. */
 export function FlightSheet(props: FlightSheetProps) {
@@ -212,21 +212,11 @@ function Body({
 /** The one loud thing on the page: the flight as a departure board would show it. */
 function Route({ detail }: { detail: Detail | null }) {
   const palette = useMapPalette();
-  const origin = detail?.flight?.origin ?? null;
-  const destination = detail?.flight?.destination ?? null;
-  const from = origin ? (origin.iata ?? origin.icao) : '---';
-  const to = destination ? (destination.iata ?? destination.icao) : '---';
-  // In steps the board can show, so that it isn't drawn again for nothing.
-  const fraction = Math.round((detail?.progress?.fraction ?? 0.5) * 50) / 50;
-  const board = useMemo(() => routeBoard(from, to, fraction), [from, to, fraction]);
+  const { board, label, origin, destination } = useBoard(detail);
   if (!origin && !destination) return null;
   return (
     <>
-      <FlipBoard
-        board={board}
-        theme={palette.dark ? 'shore' : 'paper'}
-        label={`${origin?.name ?? 'Unknown origin'} to ${destination?.name ?? 'unknown destination'}`}
-      />
+      <FlipBoard board={board} theme={palette.dark ? 'shore' : 'paper'} label={label} />
       <p className="ends" aria-hidden="true">
         <span>{origin?.shortName ?? 'Unknown'}</span>
         <span>{destination?.shortName ?? 'Unknown'}</span>

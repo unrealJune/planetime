@@ -33,9 +33,10 @@ export function useWelcome() {
     setAddress,
     busy,
     error: error ?? ('error' in state ? (state.error ?? null) : null),
-    connect: () =>
+    /** Takes what the field holds: the last letter typed may not have been reported yet. */
+    connect: (typed = address) =>
       attempt(async () => {
-        const url = normalizeServerUrl(address);
+        const url = normalizeServerUrl(typed);
         if (!url) throw new Error('Enter your server’s address, like planetime.example.com.');
         try {
           await connect(url);
