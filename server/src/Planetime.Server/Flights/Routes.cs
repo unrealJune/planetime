@@ -27,21 +27,40 @@ public sealed partial class Routes(RoutesOptions options, IHttpClientFactory cli
     private static readonly TimeSpan Keep = TimeSpan.FromHours(24);
     private static readonly TimeSpan RetryAfterFault = TimeSpan.FromMinutes(5);
     private static readonly byte[] Heading = "Callsign,Code,Number,AirlineCode,AirportCodes"u8.ToArray();
-    private const int MaxFiles = 500;
+    /// <summary>More than there are. Together they take about 20 MB.</summary>
+    private const int MaxFiles = 3000;
 
     private readonly ConcurrentDictionary<(string Airline, string Part), Cached> _files = new();
 
     public async Task<IReadOnlyList<Airport>?> FindAsync(string callsign, CancellationToken cancel)
     {
-        if (options.UrlTemplate == "" || Callsign().Match(callsign) is not { Success: true } match) return null;
-        var (airline, number) = (match.Groups["airline"].Value, match.Groups["number"].Value.TrimStart('0'));
-        // As the files write it: DAL0012 is DAL12, and DAL00AB is DAL0AB.
-        if (number is "" or [not (>= '0' and <= '9'), ..]) number = "0" + number;
-
+        if (Read(callsign) is not var (airline, number)) return null;
         var file = await FileAsync(airline, "all", cancel) ?? await FileAsync(airline, number[..1], cancel);
         if (file is null || Find(file, airline + number) is not { } codes) return null;
         var stops = codes.Split('-').Select(airports.Find).OfType<Airport>().ToList();
         return stops.Count >= 2 && stops.Count == codes.Count(letter => letter == '-') + 1 ? stops : null;
+    }
+
+    /// <summary>Whether <see cref="FindAsync"/> would answer from memory.</summary>
+    public bool IsAtHand(string callsign)
+    {
+        if (Read(callsign) is not var (airline, number)) return true;
+        return Held(airline, "all", out var all) && (all is not null || Held(airline, number[..1], out _));
+    }
+
+    private bool Held(string airline, string part, out byte[]? file)
+    {
+        var held = _files.TryGetValue((airline, part), out var cached) && cached.Until > clock.GetUtcNow() && cached.Routes is { IsValueCreated: true, Value.IsCompletedSuccessfully: true };
+        file = held ? cached!.Routes.Value.Result : null;
+        return held;
+    }
+
+    private (string Airline, string Number)? Read(string callsign)
+    {
+        if (options.UrlTemplate == "" || Callsign().Match(callsign) is not { Success: true } match) return null;
+        var number = match.Groups["number"].Value.TrimStart('0');
+        // As the files write it: DAL0012 is DAL12, and DAL00AB is DAL0AB.
+        return (match.Groups["airline"].Value, number is "" or [not (>= '0' and <= '9'), ..] ? "0" + number : number);
     }
 
     /// <summary>The file as it came, which is the smallest way to keep it, or null when there is none.</summary>

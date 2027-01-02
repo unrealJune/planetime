@@ -20,8 +20,13 @@ public sealed record Aircraft
     public int? Speed { get; init; }
     public int? VerticalRate { get; init; }
     public required long PositionAt { get; init; }
+
+    /// <summary>When it was last reported, if this is where it should be by now and not where it was seen.</summary>
+    public long? EstimatedSince { get; init; }
     public string? Emergency { get; init; }
     public bool Military { get; init; }
+
+    [JsonIgnore] public bool IsParked => OnGround && Speed is null or 0;
 }
 
 /// <summary>Reads the JSON that readsb writes and adsb.fi and others pass on.</summary>

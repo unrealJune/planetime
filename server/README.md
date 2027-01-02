@@ -24,10 +24,15 @@ feed. It works in Development only.
 
 ## How it spends requests
 
+- Whoever looks goes first. A place on the map, or an aircraft that somebody opens, is asked about before the answer
+  when it is due.
 - Nothing is asked unless somebody is looking at the map.
+- Aircraft that nobody has reported for a minute are shown where they should be by now (`Feeds/Estimates.cs`), for half an
+  hour at most. Who isn't where they should be, when that place is asked about, is gone.
 - A viewport becomes a circle of 50, 100, 175 or 250 nm on a coarse grid, so neighbors share one. A
   viewport inside a circle that is still fresh costs nothing, and callers who want the same circle wait for
-  the same request. A viewport too big for 250 nm gets the 250 nm in its middle.
+  the same request. A viewport too big for 250 nm comes in pieces, the middle first. With a daily limit it gets the 250 nm
+  in its middle.
 - The time between two looks at the same circle grows as the day's allowance shrinks:
 
   | Left of the day | Above 50% | 25–50% | 10–25% | Below 10% | Last 5% |
@@ -36,7 +41,8 @@ feed. It works in Development only.
 
 - The source's `x-ratelimit-*` headers decide, not our own count: other programs behind the same address
   spend from the same allowance.
-- When a source fails, the last good sky is served with its age, and tries get rarer: 5 s up to 5 minutes.
+- When a source fails, estimates go on from the last good sky, which is served with its age. Tries get rarer: 5 s up to 5
+  minutes.
 
 ## Configuration
 

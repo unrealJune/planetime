@@ -1,4 +1,4 @@
-using System.Collections.Concurrent;
+using Planetime.Server.Flights;
 using Planetime.Server.Geo;
 using Planetime.Server.Telemetry;
 
@@ -11,51 +11,83 @@ public sealed record FeedStatus(string State, string Source, long? AgeMs, int? R
 public sealed record LiveView(FeedStatus Feed, long RefreshAfterMs, List<Aircraft> Aircraft);
 
 /// <summary>
-/// Turns people looking at the map into as few upstream requests as possible. Nothing is asked unless someone
-/// is looking; a viewport inside a circle that was just fetched costs nothing; everyone who wants the same
-/// circle waits for the same request; and a viewport that everyone has left gives up its place in the line.
+/// Turns people looking at the map into as few upstream requests as possible. A viewport inside a circle that was just
+/// fetched costs nothing; everyone who wants the same circle waits for the same request; and a viewport that everyone has
+/// left gives up its place in the line. What they see comes from the <see cref="AircraftStore"/>, so a place that hasn't
+/// been fetched yet shows who should be there by now.
 /// </summary>
-public sealed class LiveFeed
+public sealed partial class LiveFeed
 {
     // Long enough for a slow answer, short enough that the phone gets the last known sky instead of a spinner.
     private static readonly TimeSpan Patience = TimeSpan.FromSeconds(6);
     private static readonly TimeSpan KeepRegion = TimeSpan.FromMinutes(10);
-    private static readonly TimeSpan RememberMiss = TimeSpan.FromMinutes(2);
     private static readonly TimeSpan LongestWait = TimeSpan.FromMinutes(10);
 
-    /// <summary>A view of a whole country needs many requests. Aircraft hardly move on it, and glide in between.</summary>
-    private static readonly TimeSpan WideInterval = TimeSpan.FromSeconds(30);
-    private const int WideRadiusNm = 250;
-    /// <summary>At most this many from a source that has to be asked slowly: what it allows in <see cref="WideInterval"/>, and some left over.</summary>
+    internal const int WideRadiusNm = 250;
+    /// <summary>At most this many from a source that has to be asked slowly. The rest of a larger view comes from memory.</summary>
     private const int MostTiles = 24;
     private const int AheadAtOnce = 5;
+    /// <summary>
+    /// A view is renewed after this for each of its pieces, which is every 30 s for a whole country: what its source allows,
+    /// and some left over. Aircraft hardly move on such a map, and glide in between.
+    /// </summary>
+    private static readonly TimeSpan EachPiece = TimeSpan.FromSeconds(1.25);
 
-    private readonly IReadOnlyList<Feed> _feeds;
+    private readonly List<Feed> _feeds;
     private readonly AircraftStore _store;
+    private readonly Borders _borders;
+    private readonly Itineraries _itineraries;
     private readonly FeedsOptions _options;
     private readonly TimeProvider _clock;
     private readonly ILogger<LiveFeed> _logger;
 
     private readonly Lock _gate = new();
     private readonly List<Region> _regions = [];
-    private readonly ConcurrentDictionary<(LookupKind, string), Lookup> _lookups = new();
+    /// <summary>The net of tiles, as far as somebody has needed it: for each circle the regions that fill it.</summary>
+    private readonly Dictionary<Circle, Region[]> _net = [];
+    private int _underway;
+    private long _lookedAt;
 
-    public LiveFeed(IEnumerable<Feed> feeds, AircraftStore store, FeedsOptions options, TimeProvider clock, ILogger<LiveFeed> logger)
+    public LiveFeed(IEnumerable<Feed> feeds, AircraftStore store, Borders borders, Itineraries itineraries, FeedsOptions options, TimeProvider clock, ILogger<LiveFeed> logger)
     {
         _feeds = [.. feeds];
         if (_feeds.Count == 0) throw new InvalidOperationException("Feeds:Sources has no enabled source.");
-        (_store, _options, _clock, _logger) = (store, options, clock, logger);
+        (_store, _borders, _itineraries, _options, _clock, _logger) = (store, borders, itineraries, options, clock, logger);
     }
 
     private long Now => _clock.GetUtcNow().ToUnixTimeMilliseconds();
 
+    /// <summary>When somebody last looked at the sky, in Unix milliseconds. 0 for never.</summary>
+    internal long LookedAt => Interlocked.Read(ref _lookedAt);
+
+    /// <summary>A source that only allows so much in a day is asked for what people look at, and for nothing else.</summary>
+    internal bool HasDailyLimit => _feeds.Any(feed => feed.Allowance.Limit is not null);
+
+    /// <summary>Somebody else's source has refused or failed a moment ago.</summary>
+    internal bool IsTroubled => _feeds.Any(feed => feed is { Unhurried: false, Failing: true });
+
     /// <summary>The sky in a viewport, refreshed first when it is time to.</summary>
-    public Task<LiveView> LookAsync(Bbox view, CancellationToken cancel) =>
-        IsWide(view) ? LookWideAsync(view, cancel) : LookOnceAsync(view, cancel);
+    public Task<LiveView> LookAsync(Bbox view, CancellationToken cancel)
+    {
+        Interlocked.Exchange(ref _lookedAt, Now);
+        return IsWide(view) ? LookWideAsync(view, cancel) : LookOnceAsync(view, Patience, cancel);
+    }
+
+    /// <summary>What is in memory about a viewport. Asks nobody, and leaves no wish behind that somebody should.</summary>
+    public LiveView Recall(Bbox view)
+    {
+        Region region;
+        lock (_gate)
+        {
+            region = IsWide(view) ? Middle(view, Pieces(Tiles.Over(view, WideRadiusNm)[0])) : Find(view, out var wanted) ?? wanted;
+        }
+        return new LiveView(Status(region), 0, _store.In(view));
+    }
 
     /// <summary>
     /// A view that one request can't fill. It comes in pieces, the middle first and one with each answer, until all of it
-    /// is there. After that the pieces are renewed while nobody has to wait for them.
+    /// is there. What is remembered of the world doesn't count as that: it only fills the gaps until then. After that the
+    /// pieces are renewed while nobody has to wait for them.
     /// </summary>
     private async Task<LiveView> LookWideAsync(Bbox view, CancellationToken cancel)
     {
@@ -64,61 +96,103 @@ public sealed class LiveFeed
         bool filling;
         lock (_gate)
         {
-            var now = _clock.GetUtcNow();
-            _regions.RemoveAll(region => region.Refresh is null && now - region.WantedAt > KeepRegion);
+            var now = Now;
             var slow = 0;
-            foreach (var tile in Tiles.Over(view, WideRadiusNm))
+            foreach (var region in Tiles.Over(view, WideRadiusNm).SelectMany(Pieces))
             {
-                var region = _regions.Find(region => region.Circle == tile);
-                if (region is null) _regions.Add(region = new Region(tile, Covering(tile.Lat, tile.Lon)));
-                if (!region.Feeds[0].Unhurried && ++slow > MostTiles) continue;
                 region.WantedAt = now;
-                regions.Add(region);
+                if (region.Feeds[0].Unhurried || ++slow <= MostTiles) regions.Add(region);
             }
 
             foreach (var region in regions.Where(region => region.Refresh is null && Pick(region) is { Unhurried: true } && IsDue(region))) awaited.Add(Start(region));
-            var missing = regions.FindAll(region => region.FetchedAt is null && Pick(region) is { Unhurried: false });
+            var hurried = regions.FindAll(region => Pick(region) is { Unhurried: false });
+            var interval = EachPiece * Math.Min(slow, MostTiles);
+            // Renewed in time, none gets twice as old as it should. Whatever is has been left alone for a while.
+            var missing = hurried.FindAll(region => IsDue(region, interval, times: 2));
             filling = missing.Count > 1;
-            if (missing is [var next, ..])
-            {
-                awaited.Add(next.Refresh ?? Start(next));
-            }
-            else
-            {
-                foreach (var region in regions.Where(region => region.Refresh is null && IsDue(region, WideInterval)).OrderBy(region => region.FetchedAt).Take(AheadAtOnce)) Start(region, ahead: true);
-            }
+            if (missing is [var next, ..]) awaited.Add(next.Refresh ?? Start(next));
+            var spare = AheadAtOnce - regions.Count(region => region.Refresh is { Ahead: true });
+            foreach (var region in hurried.Except(missing).Where(region => region.Refresh is null && IsDue(region, interval)).OrderBy(region => region.FetchedAt).Take(spare)) Start(region, ahead: true);
             foreach (var refresh in awaited) refresh.Waiting++;
         }
-        await Task.WhenAll(awaited.Select(refresh => WaitAsync(refresh, cancel)));
+        await Task.WhenAll(awaited.Select(refresh => WaitAsync(refresh, Patience, cancel)));
 
-        var fetched = regions.Where(region => region.FetchedAt is not null).Select(region => (region.Circle, At: region.FetchedAt!.Value)).ToList();
-        var aircraft = _store.In(view, (aircraft, reportedAt) => !IsParked(aircraft) && IsCurrent(fetched, aircraft, reportedAt));
-        var status = Status(regions[0]);
+        var aircraft = _store.In(view);
+        var middle = Middle(view, regions);
+        var status = Status(middle);
         Measures.Shown(status, aircraft.Count);
-        return new LiveView(status, filling ? 500 : Math.Max(RefreshAfter(regions[0]), _options.FastIntervalMs), aircraft);
+        return new LiveView(status, filling ? 500 : Math.Max(RefreshAfter(middle), _options.FastIntervalMs), aircraft);
+    }
+
+    /// <summary>Of regions from the middle of a view outward, the one that the middle belongs to.</summary>
+    private Region Middle(Bbox view, IReadOnlyList<Region> regions)
+    {
+        var first = Covering(view.CentreLat, view.CentreLon)[0];
+        return regions.FirstOrDefault(region => region.Feeds[0] == first) ?? regions[0];
     }
 
     /// <summary>
-    /// Whether one circle is not enough, or would leave out what its source doesn't know. Never with a daily limit, which
-    /// this would use up before noon.
+    /// Whether one circle is not enough, or its source doesn't know all of the view. Never with a daily limit, which this
+    /// would use up before noon.
     /// </summary>
     private bool IsWide(Bbox view)
     {
-        if (_feeds.Any(feed => feed.Allowance.Limit is not null)) return false;
+        if (HasDailyLimit) return false;
         var feeds = Covering(view.CentreLat, view.CentreLon);
-        var circle = Circle.For(view, feeds.Max(feed => feed.MaxRadiusNm));
-        if (!circle.Covers(view)) return true;
-        return circle.RadiusNm > WideRadiusNm && !(feeds[0].Covers(view.South, view.West) && feeds[0].Covers(view.South, view.East) && feeds[0].Covers(view.North, view.West) && feeds[0].Covers(view.North, view.East));
+        if (!Circle.For(view, feeds.Max(feed => feed.MaxRadiusNm)).Covers(view)) return true;
+        return Spots(view, 3).Any(spot => Covering(spot.Lat, spot.Lon)[0] != feeds[0]);
+    }
+
+    /// <summary>The regions that fill a circle of the net together: one for each source that some of its square belongs to.</summary>
+    internal Region[] Pieces(Circle tile)
+    {
+        lock (_gate)
+        {
+            if (_net.TryGetValue(tile, out var pieces)) return pieces;
+            return _net[tile] = [.. Spots(Tiles.SquareOf(tile), 9)
+                .Select(spot => Covering(spot.Lat, spot.Lon))
+                .DistinctBy(feeds => feeds[0])
+                .Select(feeds => new Region(tile, feeds, IndexOf(feeds[0])))
+                .OrderBy(region => region.Lead)];
+        }
+    }
+
+    /// <summary>Places spread evenly over a box, its corners included.</summary>
+    private static IEnumerable<(double Lat, double Lon)> Spots(Bbox box, int aSide) =>
+        from row in Enumerable.Range(0, aSide)
+        from column in Enumerable.Range(0, aSide)
+        select (box.South + (box.North - box.South) * row / (aSide - 1), Sphere.WrapLongitude(box.West + box.Width * column / (aSide - 1)));
+
+    private int IndexOf(Feed feed) => _feeds.IndexOf(feed);
+
+    /// <summary>Renews one piece of the net in a turn that nobody waits for, and only when nobody's own are still to come.</summary>
+    /// <param name="pieces">Which ones it may be.</param>
+    /// <param name="urgency">The most urgent one is taken, and none that has 0.</param>
+    /// <param name="cancel">Stops waiting for it.</param>
+    /// <returns>Null when this was not the moment, and false when nobody could answer.</returns>
+    internal async Task<bool?> RenewAsync(IReadOnlyList<Region> pieces, Func<Region, double> urgency, CancellationToken cancel)
+    {
+        Refresh refresh;
+        lock (_gate)
+        {
+            if (_underway > 0 || HasDailyLimit) return null;
+            var (next, most) = pieces.Where(piece => piece.Refresh is null && Pick(piece) is not null).Select(piece => (piece, urgency(piece))).DefaultIfEmpty().MaxBy(pair => pair.Item2);
+            if (most <= 0) return null;
+            refresh = Start(next, ahead: true);
+        }
+        await refresh.Done.WaitAsync(cancel);
+        return refresh.GivenUp ? null : !refresh.Failed;
     }
 
     private Refresh Start(Region region, bool ahead = false)
     {
         var refresh = region.Refresh = new Refresh { Ahead = ahead };
+        if (ahead) _underway++;
         refresh.Done = Task.Run(() => RefreshAsync(region, refresh), CancellationToken.None);
         return refresh;
     }
 
-    private async Task<LiveView> LookOnceAsync(Bbox view, CancellationToken cancel)
+    private async Task<LiveView> LookOnceAsync(Bbox view, TimeSpan patience, CancellationToken cancel)
     {
         Region region;
         Refresh? refresh;
@@ -127,25 +201,26 @@ public sealed class LiveFeed
             lock (_gate)
             {
                 region = RegionFor(view);
-                region.WantedAt = _clock.GetUtcNow();
+                region.WantedAt = Now;
+                // Their surroundings are where people go next.
+                foreach (var piece in Tiles.Over(view, WideRadiusNm).SelectMany(Pieces)) piece.WantedAt = Now;
                 refresh = region.Refresh ?? (IsDue(region) ? Start(region) : null);
                 if (refresh is not null) refresh.Waiting++;
             }
-            if (refresh is not null) await WaitAsync(refresh, cancel);
+            if (refresh is not null) await WaitAsync(refresh, patience, cancel);
         }
         // Everyone else left just before, and took its place in the line with them.
         while (refresh is { GivenUp: true });
 
-        var fetchedAt = region.FetchedAt;
-        var aircraft = _store.In(view, (aircraft, reportedAt) => IsCurrent(region, fetchedAt, aircraft, reportedAt));
+        var aircraft = _store.In(view);
         var status = Status(region);
         Measures.Shown(status, aircraft.Count);
         return new LiveView(status, RefreshAfter(region), aircraft);
     }
 
-    private async Task WaitAsync(Refresh refresh, CancellationToken cancel)
+    private async Task WaitAsync(Refresh refresh, TimeSpan patience, CancellationToken cancel)
     {
-        try { await refresh.Done.WaitAsync(Patience, cancel); }
+        try { await refresh.Done.WaitAsync(patience, cancel); }
         // This caller gets the last known sky and comes back for the new one, so it is still wanted.
         catch (TimeoutException) { }
         catch (OperationCanceledException)
@@ -159,44 +234,6 @@ public sealed class LiveFeed
         }
     }
 
-    /// <summary>
-    /// Asks upstream for one aircraft. This may use the part of the allowance that polling leaves alone, and
-    /// asks once for any number of callers. Returns false when nobody could be asked.
-    /// </summary>
-    public async Task<bool> LookUpAsync(LookupKind kind, string value, CancellationToken cancel)
-    {
-        foreach (var (key, old) in _lookups)
-        {
-            if (Now - old.At > RememberMiss.TotalMilliseconds) _lookups.TryRemove(key, out _);
-        }
-
-        var lookup = _lookups.GetOrAdd((kind, value), key => new Lookup(Now, new Lazy<Task<bool>>(() => Task.Run(() => AskAsync(key.Item1, key.Item2)))));
-        try { return await lookup.Answer.Value.WaitAsync(Patience, cancel); }
-        catch (TimeoutException) { return false; }
-    }
-
-    private async Task<bool> AskAsync(LookupKind kind, string value)
-    {
-        List<Feed> answered = [];
-        foreach (var feed in _feeds.Where(feed => feed.CanLookUp(kind) && !feed.Failing && feed.Allowance is not { Limit: not null, Remaining: <= 0 }))
-        {
-            try
-            {
-                var found = await feed.LookUpAsync(kind, value, CancellationToken.None);
-                // Whoever covers a place and did not know this aircraft there may have left it out on purpose.
-                found.RemoveAll(aircraft => answered.Any(first => first.Covers(aircraft.Lat, aircraft.Lon)));
-                _store.Apply(found, Now);
-                answered.Add(feed);
-                if (found.Count > 0 || feed.CoversEverything) return true;
-            }
-            catch (FeedException) { }
-        }
-        if (answered.Count > 0) return true;
-        // Nobody answered, so the next person to ask should get a fresh try.
-        _lookups.TryRemove((kind, value), out _);
-        return false;
-    }
-
     /// <summary>The sources that know a place. Where none does, the answer of any of them is as good.</summary>
     private List<Feed> Covering(double lat, double lon)
     {
@@ -204,32 +241,40 @@ public sealed class LiveFeed
         return covering.Count > 0 ? covering : [.. _feeds];
     }
 
-    /// <summary>Of the circles that cover the viewport: a fresh one, else one being fetched, else the newest, else a new one.</summary>
+    /// <summary>The region for a viewport, made when there is none yet.</summary>
     private Region RegionFor(Bbox view)
     {
-        var now = _clock.GetUtcNow();
-        _regions.RemoveAll(region => region.Refresh is null && now - region.WantedAt > KeepRegion);
+        var now = Now;
+        _regions.RemoveAll(region => region.Refresh is null && now - region.WantedAt > KeepRegion.TotalMilliseconds);
+        if (Find(view, out var wanted) is { } there) return there;
+        _regions.Add(wanted);
+        return wanted;
+    }
 
+    /// <summary>
+    /// Of the circles that cover the viewport: a fresh one, else one being fetched, else the newest. The net's are larger than
+    /// most, so they do only as long as they are fresh.
+    /// </summary>
+    private Region? Find(Bbox view, out Region wanted)
+    {
         var feeds = Covering(view.CentreLat, view.CentreLon);
-        var wanted = Circle.For(view, feeds.Max(feed => feed.MaxRadiusNm));
-        var covering = _regions
+        var circle = Circle.For(view, feeds.Max(feed => feed.MaxRadiusNm));
+        wanted = new Region(circle, feeds);
+        return _regions
+            .Concat(Tiles.Over(view, WideRadiusNm).SelectMany(Pieces).Where(piece => piece.FetchedAt is not null && !IsDue(piece)))
             // Across a border somebody else has to be asked, even inside a circle that reaches over it.
             .Where(region => region.Feeds[0] == feeds[0])
-            .Where(region => region.Circle.Covers(view) || (!wanted.Covers(view) && region.Circle.StandsInFor(wanted)))
+            .Where(region => region.Circle.Covers(view) || (!circle.Covers(view) && region.Circle.StandsInFor(circle)))
             .OrderBy(region => region.FetchedAt is not null && !IsDue(region) ? 0 : region.Refresh is not null ? 1 : 2)
             .ThenByDescending(region => region.FetchedAt ?? 0)
             .FirstOrDefault();
-        if (covering is not null) return covering;
-
-        var added = new Region(wanted, feeds);
-        _regions.Add(added);
-        return added;
     }
 
-    private bool IsDue(Region region, TimeSpan? after = null)
+    private bool IsDue(Region region, TimeSpan? after = null, int times = 1)
     {
         if (Pick(region) is not { } feed) return false;
-        return region.FetchedAt is not { } fetchedAt || Now >= fetchedAt + (after ?? PaceOf(feed).Interval!.Value).TotalMilliseconds;
+        var pace = PaceOf(feed).Interval!.Value;
+        return region.FetchedAt is not { } fetchedAt || Now >= fetchedAt + (after > pace ? after.Value : pace).TotalMilliseconds * times;
     }
 
     /// <summary>The first source for this place that works and has allowance left for polling.</summary>
@@ -248,15 +293,23 @@ public sealed class LiveFeed
                 tried.Add(feed);
                 try
                 {
-                    var seen = await AcrossBordersAsync(region, feed, await feed.AroundAsync(Fit(region.Circle, feed), refresh.Left.Token, refresh.Ahead));
+                    var circle = Fit(region.Circle, feed);
+                    var rank = IndexOf(feed);
+                    // It may stand in for those before it, and whoever comes after it knows better about their own places.
+                    bool SpeaksFor(double lat, double lon) => _borders.Of(lat, lon) is var owner && (owner == Borders.Nobody || (owner >= region.Lead && owner <= rank));
+                    var seen = (await feed.AroundAsync(circle, refresh.Left.Token, refresh.Ahead)).FindAll(aircraft => SpeaksFor(aircraft.Lat, aircraft.Lon));
+                    var answers = region.Lead > 0 ? [(feed, seen)] : await AcrossBordersAsync(region, feed, seen);
                     var now = Now;
-                    _store.Apply(seen, now);
-                    (region.FetchedAt, region.Source) = (now, feed);
+                    foreach (var (from, theirs) in answers) _store.Apply(theirs, now, IndexOf(from));
+                    _store.Miss(circle, now, SpeaksFor);
+                    (region.FetchedAt, region.Source, region.Count) = (now, feed, answers[0].Seen.Count);
+                    foreach (var (_, theirs) in answers) _itineraries.Want(theirs, lookedAt: false);
                     _logger.LogDebug("{Source} reported {Count} aircraft; {Remaining} requests left today", feed.Name, seen.Count, feed.Allowance.Remaining);
                     return;
                 }
                 catch (FeedException) { }
             }
+            refresh.Failed = true;
         }
         catch (OperationCanceledException)
         {
@@ -264,7 +317,11 @@ public sealed class LiveFeed
         }
         finally
         {
-            lock (_gate) region.Refresh = null;
+            lock (_gate)
+            {
+                region.Refresh = null;
+                if (refresh.Ahead) _underway--;
+            }
         }
     }
 
@@ -273,47 +330,23 @@ public sealed class LiveFeed
     /// <summary>
     /// Each place belongs to the first source that covers it. So what somebody further down the list says about the
     /// other side of a border is replaced by what the source over there says, and nobody is shown twice, or shown
-    /// although that source left them out.
+    /// although that source left them out. The answer of the one who was asked comes first.
     /// </summary>
-    private async Task<List<Aircraft>> AcrossBordersAsync(Region region, Feed feed, List<Aircraft> seen)
+    private async Task<List<(Feed From, List<Aircraft> Seen)>> AcrossBordersAsync(Region region, Feed feed, List<Aircraft> seen)
     {
+        List<(Feed, List<Aircraft>)> others = [];
         foreach (var neighbor in _feeds.TakeWhile(other => other != feed).Where(other => !region.Feeds.Contains(other) && !other.Failing))
         {
             try
             {
                 var theirs = await neighbor.AroundAsync(Fit(region.Circle, neighbor), CancellationToken.None);
-                seen = [.. seen.Where(aircraft => !neighbor.Covers(aircraft.Lat, aircraft.Lon)), .. theirs.Where(aircraft => neighbor.Covers(aircraft.Lat, aircraft.Lon))];
+                others.Add((neighbor, theirs.FindAll(aircraft => neighbor.Covers(aircraft.Lat, aircraft.Lon))));
+                seen = seen.FindAll(aircraft => !neighbor.Covers(aircraft.Lat, aircraft.Lon));
             }
             catch (FeedException) { }
         }
-        return seen;
+        return [(feed, seen), .. others];
     }
-
-    /// <summary>
-    /// An aircraft missing from the newest answer has landed or left coverage, so it is not shown. Beyond the
-    /// circle (a viewport too big for one), what other viewports brought in the last minute still counts.
-    /// </summary>
-    private bool IsCurrent(Region region, long? fetchedAt, Aircraft aircraft, long reportedAt)
-    {
-        if (IsParked(aircraft)) return false;
-        if (fetchedAt is not { } since) return reportedAt >= Now - KeepRegion.TotalMilliseconds;
-        return reportedAt >= since || (reportedAt >= since - 60_000 && !region.Circle.Contains(aircraft.Lat, aircraft.Lon));
-    }
-
-    /// <summary>The same for a view in pieces. Near the edge of one, an aircraft may have flown into the next since.</summary>
-    private bool IsCurrent(List<(Circle Circle, long At)> fetched, Aircraft aircraft, long reportedAt)
-    {
-        var inside = false;
-        foreach (var (circle, at) in fetched)
-        {
-            if (Math.Abs(circle.Lat - aircraft.Lat) * 60 > circle.RadiusNm || !(circle with { RadiusNm = circle.RadiusNm - Tiles.MarginNm }).Contains(aircraft.Lat, aircraft.Lon)) continue;
-            if (reportedAt < at) return false;
-            inside = true;
-        }
-        return inside || reportedAt >= Now - 60_000;
-    }
-
-    private static bool IsParked(Aircraft aircraft) => aircraft.OnGround && aircraft.Speed is null or 0;
 
     private FeedStatus Status(Region region)
     {
@@ -353,29 +386,4 @@ public sealed class LiveFeed
         }
         return Math.Max(500, (long)wait.TotalMilliseconds);
     }
-
-    private sealed class Region(Circle circle, List<Feed> feeds)
-    {
-        public Circle Circle { get; } = circle;
-
-        /// <summary>Those that know the middle of it, in order.</summary>
-        public List<Feed> Feeds { get; } = feeds;
-        public DateTimeOffset WantedAt { get; set; }
-        public Refresh? Refresh { get; set; }
-        public long? FetchedAt { get; set; }
-        public Feed? Source { get; set; }
-    }
-
-    private sealed class Refresh
-    {
-        public Task Done { get; set; } = Task.CompletedTask;
-        public int Waiting { get; set; }
-        public bool Ahead { get; init; }
-        public CancellationTokenSource Left { get; } = new();
-
-        /// <summary>It never got to ask anybody, because everyone had left.</summary>
-        public bool GivenUp { get; set; }
-    }
-
-    private sealed record Lookup(long At, Lazy<Task<bool>> Answer);
 }

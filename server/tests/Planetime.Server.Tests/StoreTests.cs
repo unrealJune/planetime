@@ -9,7 +9,7 @@ public sealed class StoreTests
     private readonly FakeClock _clock = new();
     private readonly AircraftStore _store;
 
-    public StoreTests() => _store = new AircraftStore(_clock);
+    public StoreTests() => _store = new AircraftStore(_clock, new Estimates(new Borders([])));
 
     private void See(double lat, double lon, int? altitude = 10_000, string? callsign = "DAL1") => _store.Apply([new Aircraft
     {
@@ -81,7 +81,7 @@ public sealed class StoreTests
     }
 
     [Fact]
-    public void A_trail_has_a_largest_size_and_aircraft_are_forgotten_after_six_hours()
+    public void A_trail_has_a_largest_size_and_aircraft_are_forgotten_after_an_hour()
     {
         for (var i = 0; i < 3000; i++)
         {
@@ -90,7 +90,7 @@ public sealed class StoreTests
         }
         Assert.InRange(Trail.Count, 200, 500);
 
-        _clock.Pass(TimeSpan.FromHours(7));
+        _clock.Pass(TimeSpan.FromMinutes(61));
         _store.Apply([], _clock.Ms);
         Assert.Null(_store.Find("a44cfd"));
     }

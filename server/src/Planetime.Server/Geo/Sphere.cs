@@ -23,6 +23,17 @@ public static class Sphere
         return (double.RadiansToDegrees(Math.Atan2(y, x)) + 360) % 360;
     }
 
+    /// <summary>Where somebody is after a distance, having set out on a course and gone straight on.</summary>
+    public static (double Lat, double Lon) Ahead(double lat, double lon, double course, double distanceNm)
+    {
+        var (sinLat, cosLat) = Math.SinCos(double.DegreesToRadians(lat));
+        var (sinFar, cosFar) = Math.SinCos(distanceNm / RadiusNm);
+        var (sinCourse, cosCourse) = Math.SinCos(double.DegreesToRadians(course));
+        var sinTo = Math.Clamp(sinLat * cosFar + cosLat * sinFar * cosCourse, -1, 1);
+        var turned = Math.Atan2(sinCourse * sinFar * cosLat, cosFar - sinLat * sinTo);
+        return (double.RadiansToDegrees(Math.Asin(sinTo)), WrapLongitude(lon + double.RadiansToDegrees(turned)));
+    }
+
     /// <summary>How far a point lies from the great-circle segment between two others.</summary>
     public static double DistanceToSegment(double lat, double lon, double fromLat, double fromLon, double toLat, double toLon)
     {
@@ -43,6 +54,9 @@ public static class Sphere
         var difference = Math.Abs(a - b) % 360;
         return difference > 180 ? 360 - difference : difference;
     }
+
+    /// <summary>The shorter way round from one heading to another, -180 to 180. To the right is positive.</summary>
+    public static double TurnFrom(double heading, double to) => ((to - heading) % 360 + 540) % 360 - 180;
 
     /// <summary>A longitude in the range -180 to 180.</summary>
     public static double WrapLongitude(double lon) => lon is >= -180 and <= 180 ? lon : ((lon + 180) % 360 + 360) % 360 - 180;
