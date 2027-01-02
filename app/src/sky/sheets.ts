@@ -31,7 +31,8 @@ export function useSheets() {
 
   return {
     showing,
-    leaving: next !== undefined,
+    /** What is open, or will be once another has left. */
+    coming: next === undefined ? showing : next,
     isOpen: (sheet: Sheet) => showing === sheet && next === undefined,
     show,
     gone,

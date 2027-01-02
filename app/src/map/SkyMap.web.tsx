@@ -7,6 +7,7 @@ import {
 } from 'maplibre-gl';
 import { useEffect, useEffectEvent, useImperativeHandle, useRef, useState } from 'react';
 
+import { type Camera, movedAway } from '@/core/follow';
 import { type Bounds, boundsOf, greatCircle, type Position } from '@/core/geo';
 import { useClient } from '@/data/session';
 import { settings, useSettings } from '@/data/settings';
@@ -29,6 +30,21 @@ function paddingFor(covered: number) {
   if (!isWide()) return { top: 76, right: 24, bottom: covered + 32, left: 24 };
   const island = covered > 0 ? ISLAND.gap + ISLAND.width : 0;
   return { top: 72, right: 88, bottom: 40, left: island + 32 };
+}
+
+const stanceOf = (m: MapLibreMap): Camera => ({
+  center: m.getCenter().toArray(),
+  zoom: m.getZoom(),
+  bearing: m.getBearing(),
+});
+
+/** What stays where it is while somebody zooms: the place under the pointer, or a followed aircraft. */
+function zoomAround(m: MapLibreMap, what: 'center' | 'pointer') {
+  const options = what === 'center' ? ({ around: 'center' } as const) : undefined;
+  for (const gesture of [m.scrollZoom, m.touchZoomRotate]) {
+    gesture.disable();
+    gesture.enable(options);
+  }
 }
 
 export function SkyMap({
@@ -57,18 +73,35 @@ export function SkyMap({
     palette.dark ? client.info.map.darkStyleUrl : client.info.map.lightStyleUrl
   );
 
+  /** Where the map was when somebody took hold of it. */
+  const held = useRef<Camera | null>(null);
+
+  const startFollowing = (hex: string) => {
+    following.current = hex;
+    onFollowChange(true);
+    if (map) zoomAround(map, 'center');
+  };
   const stopFollowing = () => {
     if (!following.current) return;
     following.current = null;
     onFollowChange(false);
+    if (map) zoomAround(map, 'pointer');
+  };
+  /** Glides back over the followed aircraft when it is further off than this part of the map. */
+  const backToIt = (share: number, duration: number) => {
+    const drawn = following.current && glide.get(following.current, serverNow());
+    if (!drawn || !map) return;
+    const off = map.project(drawn.position).dist(map.project(map.getCenter()));
+    const { clientWidth: w, clientHeight: h } = map.getContainer();
+    if (off < Math.min(w, h) * share) return;
+    map.easeTo({ center: drawn.position, padding: paddingFor(covered), duration });
   };
 
   useImperativeHandle(ref, () => ({
     follow(hex) {
       const drawn = glide.get(hex, serverNow());
       if (!drawn || !map) return;
-      following.current = hex;
-      onFollowChange(true);
+      startFollowing(hex);
       map.easeTo({
         center: drawn.position,
         zoom: Math.max(map.getZoom(), 7.5),
@@ -78,8 +111,7 @@ export function SkyMap({
     },
     showRoute(points) {
       if (points.length < 2 || !map) return;
-      following.current = null;
-      onFollowChange(false);
+      stopFollowing();
       const path = points.slice(1).flatMap((p, i) => greatCircle(points[i]!, p));
       // fitBounds adds its padding to the map's own.
       map.setPadding({ top: 0, right: 0, bottom: 0, left: 0 });
@@ -108,7 +140,17 @@ export function SkyMap({
     settings.set({ view: { center: [lng, lat], zoom: m.getZoom() } });
     onBounds(m.getBounds().toArray().flat() as Bounds);
   });
-  const moved = useEffectEvent(stopFollowing);
+  const taken = useEffectEvent((m: MapLibreMap) => {
+    held.current ??= stanceOf(m);
+  });
+  const released = useEffectEvent((m: MapLibreMap) => {
+    const from = held.current;
+    held.current = null;
+    if (!from) return;
+    // Zooming goes on around the aircraft. To look elsewhere, people drag.
+    if (movedAway(from, stanceOf(m), m.getContainer().clientWidth)) stopFollowing();
+    else backToIt(0.04, 450);
+  });
 
   /** The aircraft nearest to a click, with more room for a finger than for a mouse. */
   const under = ({ target: m, point }: MapMouseEvent, reach: number) => {
@@ -152,8 +194,11 @@ export function SkyMap({
     });
     m.on('style.load', () => setLoads((n) => n + 1));
     m.on('load', () => arrived(m));
-    m.on('moveend', () => arrived(m));
-    m.on('movestart', (event) => event.originalEvent && moved());
+    m.on('movestart', (event) => event.originalEvent && taken(m));
+    m.on('moveend', () => {
+      arrived(m);
+      released(m);
+    });
     m.on('rotate', () => setBearing(m.getBearing()));
     m.on('click', (event) => pressed(event));
     m.on('mousemove', (event) => pointed(event));
@@ -176,12 +221,7 @@ export function SkyMap({
   // on every frame would pin it in place and make the ground slide, which hides that it is flying.
   useEffect(() => {
     const timer = setInterval(() => {
-      const drawn = following.current && glide.get(following.current, serverNow());
-      if (!drawn || !map) return;
-      const off = map.project(drawn.position).dist(map.project(map.getCenter()));
-      const { clientWidth: w, clientHeight: h } = map.getContainer();
-      if (off < Math.min(w, h) * 0.18) return;
-      map.easeTo({ center: drawn.position, padding: paddingFor(covered), duration: 1200 });
+      if (!held.current) backToIt(0.18, 1200);
     }, CHECK_MS);
     return () => clearInterval(timer);
   });

@@ -87,6 +87,9 @@ export function Controls(props: ControlsProps) {
             <VStack spacing={10}>
               <Round icon="slider.horizontal.3" label="Map options" onPress={props.onOptions} />
               <Round icon="location.fill" label="My location" onPress={props.onLocate} />
+              {props.search === 'button' ? (
+                <Round icon="magnifyingglass" label="Search" onPress={props.onSearch} />
+              ) : null}
               <Compass onPress={props.onNorth} />
             </VStack>
           </GlassEffectContainer>
@@ -109,7 +112,7 @@ export function Controls(props: ControlsProps) {
         </View>
       )}
 
-      {props.searchable && (
+      {props.search === 'bar' && (
         <View style={[styles.search, { bottom: Math.max(insets.bottom, 16) }]}>
           <Host matchContents={{ vertical: true }} colorScheme={scheme} style={styles.fill}>
             <Button
