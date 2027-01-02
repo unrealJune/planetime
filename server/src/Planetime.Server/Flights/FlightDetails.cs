@@ -33,16 +33,16 @@ public sealed class FlightDetails(
 
     private long Now => clock.GetUtcNow().ToUnixTimeMilliseconds();
 
-    /// <summary>The newest state of an aircraft seen in the last ten minutes.</summary>
-    public Sighting? Find(string hex) => store.Find(hex.ToLowerInvariant()) is { } seen && Now - seen.ReportedAt <= Visible.TotalMilliseconds ? seen : null;
+    /// <summary>An aircraft that was seen in the last ten minutes, or is on the map as an estimate.</summary>
+    public Sighting? Find(string hex) => store.Find(hex.ToLowerInvariant()) is { } seen && (seen.Now is not null || Now - seen.ReportedAt <= Visible.TotalMilliseconds) ? seen : null;
 
     public async Task<AircraftDetail?> DescribeAsync(string hex, CancellationToken cancel)
     {
         if (Find(hex) is not { } before) return null;
-        // The same request the map makes for this patch of sky, so an open sheet normally costs nothing extra.
-        var view = await feed.LookAsync(Bbox.Around(before.Aircraft.Lat, before.Aircraft.Lon), cancel);
-        var seen = Find(hex) ?? before;
-        var aircraft = seen.Aircraft;
+        var view = await feed.FollowAsync(before, cancel);
+        // An estimate can end here, when the aircraft isn't where it should be.
+        if (Find(hex) is not { } seen) return null;
+        var aircraft = seen.Now ?? seen.Aircraft;
 
         var named = FlightNumbers.Read(aircraft.Callsign, airlines);
         Flight? flight = null;

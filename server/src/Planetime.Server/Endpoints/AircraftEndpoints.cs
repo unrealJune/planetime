@@ -22,17 +22,20 @@ public static class AircraftEndpoints
         api.MapGet("/search", SearchAsync);
     }
 
-    private static async Task<IResult> LookAsync(string? bbox, LiveFeed feed, TimeProvider clock, CancellationToken cancel)
+    private static async Task<IResult> LookAsync(string? bbox, bool? known, LiveFeed feed, Itineraries itineraries, TimeProvider clock, CancellationToken cancel)
     {
         if (!Bbox.TryParse(bbox, out var view)) return Problem(400, "bbox must be west,south,east,north in degrees.");
-        var seen = await feed.LookAsync(view, cancel);
+        var seen = known == true ? feed.Recall(view) : await feed.LookAsync(view, cancel);
+        List<Aircraft> shown = [.. Thinning.Thin(seen.Aircraft, view, MaxAircraft)];
+        // For the next estimate. Nobody waits for it.
+        if (known != true) itineraries.Want(shown, lookedAt: true);
         return Results.Json(new
         {
             now = clock.GetUtcNow().ToUnixTimeMilliseconds(),
             refreshAfterMs = seen.RefreshAfterMs,
             feed = seen.Feed,
-            truncated = seen.Aircraft.Count > MaxAircraft,
-            aircraft = seen.Aircraft.OrderByDescending(aircraft => aircraft.Altitude ?? (aircraft.OnGround ? -2000 : -1000)).Take(MaxAircraft),
+            truncated = seen.Aircraft.Count > shown.Count,
+            aircraft = shown,
         });
     }
 

@@ -309,6 +309,7 @@ public sealed class TelemetryTests : IAsyncLifetime
             foreach (var path in new[]
             {
                 "/api/v1/aircraft?bbox=-85.2,38.7,-84.0,39.6", "/api/v1/aircraft/a44cfd", "/api/v1/aircraft/A44CFD/photo", "/api/v1/airlines/DAL/logo", "/api/v1/photos/98765432109",
+                "/api/v1/aircraft?bbox=-85.2,38.7,-84.0,39.6&known=true",
                 "/api/v1/search?q=delta%202824", "/api/v1/search?q=UAL7531", "/api/v1/search?q=N9753Z", "/api/v1/search?q=zzwords", "/api/v1/zz-unknown/a44cfd", "/api/v1/aircraft?bbox=zzwords", "/settings/zz-page",
             })
             {
@@ -361,6 +362,35 @@ public sealed class TelemetryTests : IAsyncLifetime
         Assert.Contains(recorded.Logs, log => log.FormattedMessage?.StartsWith("adsb.fi could not be read: JsonException. Next try in ", StringComparison.Ordinal) == true);
         Assert.Contains(recorded.Logs, log => log.FormattedMessage?.StartsWith("A photo could not be looked up: ", StringComparison.Ordinal) == true);
         Assert.Contains(lines, line => line.StartsWith("event exception exception.message= exception.stacktrace=System.Net.Http.HttpRequestException", StringComparison.Ordinal));
+    }
+
+    [Fact]
+    public async Task Nothing_says_which_aircraft_was_opened_and_asked_for_by_its_address()
+    {
+        await using var sources = await LocalServer.StartAsync();
+        var recorded = new Recorded();
+        using var app = new TestApp(fakeNet: false, services: recorded.AddTo, settings: On(
+            ("Feeds:Sources:0:BaseUrl", sources.Url + "/sky"), ("Logging:LogLevel:Default", "Trace"), ("Logging:LogLevel:Microsoft", "Trace"), ("Logging:LogLevel:System", "Trace")));
+        var broken = false;
+        sources.Answer = _ => broken ? Results.Text("<nonsense DAL2824>") : Results.Text($$"""{"ac":[{{Sky.Delta2824}}],"now":{{app.Clock.Ms}}}""", "application/json");
+        await app.Client().GetAsync("/api/v1/aircraft?bbox=-85.2,38.7,-84.0,39.6", Cancel);
+        foreach (var fails in new[] { false, true })
+        {
+            broken = fails;
+            app.Clock.Pass(TimeSpan.FromMinutes(2));
+            (await app.Client().GetAsync("/api/v1/aircraft/a44cfd", Cancel)).EnsureSuccessStatusCode();
+        }
+        Assert.Equal(2, sources.Received.Count(request => request.Path == "/sky/v2/hex/a44cfd"));
+
+        Recorded.Flush(app);
+        var lines = recorded.Everything().ToList();
+        Assert.Contains("planetime.kind=hex", lines);
+        Assert.Contains("planetime.outcome=failed", lines);
+        foreach (var secret in new[] { "a44cfd", "2824", "N3764D", "39.2", "-84.6", "/v2/", "/hex/", "127.0.0.1" }) Assert.DoesNotContain(lines, line => line.Contains(secret, StringComparison.OrdinalIgnoreCase));
+        // On the console only ASP.NET has it, which logs each request when it is asked to trace everything.
+        var told = app.Logs.Text.Split('\n').Where(line => line.Contains("a44cfd", StringComparison.OrdinalIgnoreCase)).ToList();
+        Assert.NotEmpty(told);
+        Assert.All(told, line => Assert.Contains("/api/v1/aircraft/", line));
     }
 
     [Fact]

@@ -83,6 +83,9 @@ foreach (var source in feeds.Sources.Where(source => source.Enabled))
         source, services.GetRequiredService<IHttpClientFactory>(), services.GetRequiredService<AircraftTypes>(),
         services.GetRequiredService<TimeProvider>(), services.GetRequiredService<ILogger<Feed>>()));
 }
+builder.Services.AddSingleton<Borders>();
+builder.Services.AddSingleton<Itineraries>();
+builder.Services.AddSingleton<Estimates>();
 builder.Services.AddSingleton<AircraftStore>();
 builder.Services.AddSingleton<LiveFeed>();
 if (replay != ReplayMode.Off)

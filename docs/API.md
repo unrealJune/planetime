@@ -88,6 +88,10 @@ Everything airborne or moving in the box. `bbox` may cross the antimeridian (`we
 With `&known=true` the answer comes at once from what the server remembers, without asking any source. An app asks for
 both when it arrives somewhere new: it shows what is known, and then what is true.
 
+Without `known`, a place that is due is asked about before the answer, ahead of everything that the server only renews
+for later. A view that takes several requests fills from the middle outward, one piece with each answer, and
+`refreshAfterMs` is 500 until all of it is there. Until then `estimatedSince` tells what is still a guess.
+
 ```json
 {
   "now": 1798828818001,
@@ -142,7 +146,11 @@ both when it arrives somewhere new: it shows what is known, and then what is tru
 
 ## `GET /api/v1/aircraft/{hex}`
 
-One aircraft, for the sheet. 404 when it has not been seen for 10 minutes.
+One aircraft, for the sheet. 404 when it has not been seen for 10 minutes and is no estimate either.
+
+Opening an estimate asks the source for this aircraft at once, and the answer is its report. If that takes longer than 3 s,
+the answer is still the estimate, with a `refreshAfterMs` of 1000. If no source sees it, it stays an estimate, and the
+source is asked again after 30 s at the earliest, however often an app comes back.
 
 ```json
 {

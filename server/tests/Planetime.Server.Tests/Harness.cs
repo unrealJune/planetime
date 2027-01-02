@@ -15,6 +15,7 @@ using Microsoft.Extensions.Logging.Console;
 using Microsoft.IdentityModel.JsonWebTokens;
 using Microsoft.IdentityModel.Tokens;
 using Planetime.Server.Feeds;
+using Planetime.Server.Flights;
 using Planetime.Server.Reference;
 
 namespace Planetime.Server.Tests;
@@ -98,17 +99,33 @@ public sealed class FeedRig
 {
     public FakeClock Clock { get; } = new();
     public FakeNet Net { get; } = new();
+    /// <summary>Where files of routes come from. There are none unless a test has some.</summary>
+    public FakeNet RouteFiles { get; } = new();
+    public Itineraries Itineraries { get; }
+    public IReadOnlyList<Feed> Sources { get; }
+    public Borders Borders { get; }
     public AircraftStore Store { get; }
     public LiveFeed Feed { get; }
 
     public FeedRig(params FeedOptions[] sources)
     {
         if (sources.Length == 0) sources = [Source("adsb.fi")];
-        Store = new AircraftStore(Clock);
         var types = new AircraftTypes();
-        Feed = new LiveFeed(
-            sources.Select(source => new Feed(source, new FakeClients(Net), types, Clock, NullLogger.Instance)),
-            Store, new FeedsOptions(), Clock, NullLogger<LiveFeed>.Instance);
+        Sources = [.. sources.Select(source => new Feed(source, new FakeClients(Net), types, Clock, NullLogger.Instance))];
+        Itineraries = new Itineraries(
+            new Routes(new RoutesOptions(), new FakeClients(RouteFiles), Airports, Clock, NullLogger<Routes>.Instance), new Airlines(), Clock, NullLogger<Itineraries>.Instance);
+        Borders = new Borders(Sources);
+        Store = new AircraftStore(Clock, new Estimates(Borders, Itineraries));
+        Feed = new LiveFeed(Sources, Store, Borders, Itineraries, new FeedsOptions(), Clock, NullLogger<LiveFeed>.Instance);
+    }
+
+    public static Airports Airports { get; } = new();
+
+    /// <summary>Waits, in real time, for something that happens behind everybody's back.</summary>
+    public static async Task Until(Func<bool> done)
+    {
+        for (var i = 0; i < 250 && !done(); i++) await Task.Delay(20, TestContext.Current.CancellationToken);
+        Assert.True(done());
     }
 
     public static FeedOptions Source(string name, int requestsPerDay = 500) => new()

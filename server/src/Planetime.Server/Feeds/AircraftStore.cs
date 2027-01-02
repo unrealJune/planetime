@@ -9,17 +9,33 @@ namespace Planetime.Server.Feeds;
 public readonly record struct TrailPoint(double Lon, double Lat, int? Altitude, long At);
 
 /// <summary>One aircraft with its history, as of one moment.</summary>
-public sealed record Sighting(Aircraft Aircraft, long ReportedAt, IReadOnlyList<TrailPoint> Trail);
+/// <param name="Aircraft">As it was last reported.</param>
+/// <param name="ReportedAt">When that was.</param>
+/// <param name="Trail">Where it has been.</param>
+/// <param name="Now">What can be shown of it now: the same, or an estimate. Null when it has landed or left.</param>
+public sealed record Sighting(Aircraft Aircraft, long ReportedAt, IReadOnlyList<TrailPoint> Trail, Aircraft? Now);
+
+/// <summary>An aircraft as a source last reported it. <c>Source</c> is its place in the list of sources.</summary>
+public sealed record Report(Aircraft Aircraft, long At, int Source);
 
 /// <summary>Everything seen lately: the newest state of each aircraft, and the path it flew while someone was looking.</summary>
-public sealed class AircraftStore(TimeProvider clock)
+public sealed class AircraftStore(TimeProvider clock, Estimates estimates)
 {
-    private const int MaxAircraft = 12_000;
+    /// <summary>Up to 20,000 fly at once, and those who have landed since are the first to go.</summary>
+    private const int MaxAircraft = 25_000;
     private const int MaxTrail = 500;
     private const double MovedNm = 0.05;
     private const double FastestKnots = 1800;
-    private static readonly long Forget = (long)TimeSpan.FromHours(6).TotalMilliseconds;
     private static readonly long BreakInTrail = (long)TimeSpan.FromHours(1).TotalMilliseconds;
+    /// <summary>After a silence this long even its trail would start over, so there is nothing left to keep.</summary>
+    private static readonly long Forget = BreakInTrail;
+
+    /// <summary>For this long a report is as good as new. The apps glide each aircraft on from it.</summary>
+    private const long Fresh = 60_000;
+    /// <summary>How long somebody too slow to be guessed stays where they were.</summary>
+    private const long Lingers = 600_000;
+    /// <summary>How far a guess may be off after each minute.</summary>
+    private const double DriftNm = 3;
     private static readonly long StraightFor = (long)TimeSpan.FromMinutes(2).TotalMilliseconds;
 
     private readonly Lock _gate = new();
@@ -28,7 +44,12 @@ public sealed class AircraftStore(TimeProvider clock)
 
     public int Count { get { lock (_gate) return _known.Count; } }
 
-    public void Apply(IEnumerable<Aircraft> seen, long reportedAt)
+    private long Now => clock.GetUtcNow().ToUnixTimeMilliseconds();
+
+    /// <param name="seen">What a source said.</param>
+    /// <param name="reportedAt">When.</param>
+    /// <param name="source">Its place in the list of sources.</param>
+    public void Apply(IEnumerable<Aircraft> seen, long reportedAt, int source = 0)
     {
         lock (_gate)
         {
@@ -36,12 +57,67 @@ public sealed class AircraftStore(TimeProvider clock)
             {
                 if (!_known.TryGetValue(aircraft.Hex, out var entry))
                 {
-                    _known[aircraft.Hex] = new Entry(aircraft, reportedAt);
+                    _known[aircraft.Hex] = new Entry(aircraft, reportedAt, source);
                     continue;
                 }
-                entry.Update(aircraft, reportedAt);
+                entry.Update(aircraft, reportedAt, source);
             }
             if (reportedAt - _prunedAt > 60_000) Prune();
+        }
+    }
+
+    /// <summary>
+    /// Takes note of who should have been in a circle that was just asked about, and wasn't: they have landed or left.
+    /// Nobody is shown after that until they are reported again.
+    /// </summary>
+    /// <param name="circle">What was asked for.</param>
+    /// <param name="answeredAt">When. Whoever was in the answer has been applied with the same time.</param>
+    /// <param name="speaksFor">Whether the answer counts at a place.</param>
+    public void Miss(Circle circle, long answeredAt, Func<double, double, bool> speaksFor)
+    {
+        lock (_gate)
+        {
+            foreach (var entry in _known.Values)
+            {
+                if (entry.Missed || entry.ReportedAt >= answeredAt) continue;
+                var last = entry.Latest;
+                var minutes = Math.Max(0, answeredAt - last.PositionAt) / 60_000.0;
+                var reach = circle.RadiusNm + minutes * Estimates.FastestKnots / 60;
+                if (Math.Abs(last.Lat - circle.Lat) * 60 > reach || Sphere.Distance(last.Lat, last.Lon, circle.Lat, circle.Lon) > reach) continue;
+
+                // Near the edge it may just have flown out. The longer the silence, the less is known about where.
+                var (lat, lon) = entry.Guess(estimates, answeredAt) is { } guess ? (guess.Lat, guess.Lon) : (last.Lat, last.Lon);
+                var margin = Math.Clamp(minutes * DriftNm, 1, Tiles.MarginNm);
+                if (Sphere.Distance(lat, lon, circle.Lat, circle.Lon) <= circle.RadiusNm - margin && speaksFor(lat, lon)) entry.Missed = true;
+            }
+        }
+    }
+
+    /// <summary>It isn't where it should be, and nobody may say where it is.</summary>
+    public void Lose(string hex)
+    {
+        lock (_gate)
+        {
+            if (_known.TryGetValue(hex, out var entry)) entry.Missed = true;
+        }
+    }
+
+    /// <summary>What was known before a restart. Whatever has been reported since then is better.</summary>
+    public void Restore(IEnumerable<Report> reports)
+    {
+        lock (_gate)
+        {
+            foreach (var (aircraft, at, source) in reports) _known.TryAdd(aircraft.Hex, new Entry(aircraft, at, source));
+        }
+    }
+
+    /// <summary>Everybody who can still be shown or guessed.</summary>
+    public List<Report> Recent()
+    {
+        var now = Now;
+        lock (_gate)
+        {
+            return [.. _known.Values.Where(e => !e.Missed && Estimates.CanGuess(e.Latest, now)).Select(e => new Report(e.Latest, e.ReportedAt, e.Source))];
         }
     }
 
@@ -50,40 +126,49 @@ public sealed class AircraftStore(TimeProvider clock)
     {
         lock (_gate)
         {
-            var entry = _known[latest.Hex] = new Entry(latest, reportedAt);
+            var entry = _known[latest.Hex] = new Entry(latest, reportedAt, source: 0);
             entry.Trail.Clear();
             foreach (var point in past) entry.Extend(point);
         }
     }
 
-    /// <summary>The aircraft inside a viewport that pass <paramref name="current"/>, which is given each one and when it was last reported.</summary>
-    public List<Aircraft> In(Bbox view, Func<Aircraft, long, bool> current)
+    /// <summary>Who is in a viewport now: as reported where that is recent, and where they should be by now where it is not.</summary>
+    public List<Aircraft> In(Bbox view)
     {
+        var now = Now;
+        var near = view.Grow(Estimates.FurthestNm);
+        List<Aircraft> there = [];
         lock (_gate)
         {
-            return [.. _known.Values.Where(e => view.Contains(e.Latest.Lat, e.Latest.Lon) && current(e.Latest, e.ReportedAt)).Select(e => e.Latest)];
+            foreach (var entry in _known.Values)
+            {
+                if (!near.Contains(entry.Latest.Lat, entry.Latest.Lon)) continue;
+                if (entry.Show(estimates, now) is { } aircraft && view.Contains(aircraft.Lat, aircraft.Lon)) there.Add(aircraft);
+            }
         }
+        return there;
     }
 
     public Sighting? Find(string hex)
     {
         lock (_gate)
         {
-            return _known.TryGetValue(hex, out var entry) ? new Sighting(entry.Latest, entry.ReportedAt, [.. entry.Trail]) : null;
+            return _known.TryGetValue(hex, out var entry) ? new Sighting(entry.Latest, entry.ReportedAt, [.. entry.Trail], entry.Show(estimates, Now)) : null;
         }
     }
 
     public List<Aircraft> Where(Func<Aircraft, bool> match, long reportedSince)
     {
+        var now = Now;
         lock (_gate)
         {
-            return [.. _known.Values.Where(e => e.ReportedAt >= reportedSince && match(e.Latest)).Select(e => e.Latest)];
+            return [.. _known.Values.Where(e => e.ReportedAt >= reportedSince && match(e.Latest)).Select(e => e.Show(estimates, now) ?? e.Latest)];
         }
     }
 
     private void Prune()
     {
-        _prunedAt = clock.GetUtcNow().ToUnixTimeMilliseconds();
+        _prunedAt = Now;
         foreach (var (hex, entry) in _known)
         {
             if (_prunedAt - entry.ReportedAt > Forget) _known.Remove(hex);
@@ -98,26 +183,47 @@ public sealed class AircraftStore(TimeProvider clock)
     private sealed class Entry
     {
         private int _strays;
+        private Way? _way;
 
-        public Entry(Aircraft first, long reportedAt)
+        public Entry(Aircraft first, long reportedAt, int source)
         {
-            (Latest, ReportedAt) = (first, reportedAt);
+            (Latest, ReportedAt, Source) = (first, reportedAt, source);
             Trail.Add(Point(first));
         }
 
         public Aircraft Latest { get; private set; }
         public long ReportedAt { get; private set; }
+        public int Source { get; private set; }
+        /// <summary>It was not where it should have been, and nobody has reported it since.</summary>
+        public bool Missed { get; set; }
         public List<TrailPoint> Trail { get; } = [];
 
-        public void Update(Aircraft aircraft, long reportedAt)
+        public Aircraft? Show(Estimates estimates, long now)
         {
-            ReportedAt = Math.Max(ReportedAt, reportedAt);
+            if (Missed || Latest.IsParked) return null;
+            var age = now - ReportedAt;
+            if (age <= Fresh) return Latest;
+            if (Guess(estimates, now) is { } guess) return guess;
+            return Estimates.IsSlow(Latest) && !Latest.OnGround && age <= Lingers && estimates.Owns(Source, Latest) ? Latest : null;
+        }
+
+        public Aircraft? Guess(Estimates estimates, long now)
+        {
+            if (!Estimates.CanGuess(Latest, now)) return null;
+            _way ??= estimates.WayOf(Latest);
+            return estimates.At(Latest, Source, _way ?? Way.Unknown, now);
+        }
+
+        public void Update(Aircraft aircraft, long reportedAt, int source)
+        {
+            if (reportedAt >= ReportedAt) (ReportedAt, Source, Missed) = (reportedAt, source, false);
             if (aircraft.PositionAt < Latest.PositionAt) return;
 
             // A callsign arrives in its own message, so it can be missing for a while; a different one is a new flight.
             var newFlight = aircraft.Callsign is not null && Latest.Callsign is not null && aircraft.Callsign != Latest.Callsign;
             var silence = aircraft.PositionAt - Latest.PositionAt;
             if (newFlight || silence > BreakInTrail) Trail.Clear();
+            _way = null;
             Latest = aircraft with
             {
                 Callsign = aircraft.Callsign ?? Latest.Callsign,

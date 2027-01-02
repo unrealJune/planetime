@@ -180,13 +180,14 @@ public sealed class LiveFeedTests
     [Fact]
     public async Task When_the_day_is_spent_the_old_sky_stays_and_nothing_more_is_asked()
     {
-        var rig = Rig(remaining: 25);
+        var rig = Rig(remaining: 25, Sky.Plane("aaaaaa", 39.1, -84.8, speed: 160));
         await rig.Feed.LookAsync(Cincinnati, Cancel);
         rig.Clock.Pass(300);
         var view = await rig.Feed.LookAsync(Cincinnati, Cancel);
         Assert.Single(rig.Net.Asked);
         Assert.Equal(new FeedStatus("exhausted", "adsb.fi", 300_000, 25, 500), view.Feed);
-        Assert.Single(view.Aircraft);
+        // Five minutes further on by now.
+        Assert.Equal(rig.Clock.Ms - 300_000, Assert.Single(view.Aircraft).EstimatedSince);
         Assert.Equal(600_000, view.RefreshAfterMs);
 
         // The reserve is there for someone looking for a particular flight.

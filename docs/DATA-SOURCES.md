@@ -19,13 +19,19 @@ Needs no key and sets no daily limit. [Its terms](https://github.com/adsbfi/open
 - **Personal, non-commercial use only,** and no passing the data on. Use another source for anything else.
 - **A mention with a link,** which every app shows from `/api/v1/info`.
 
-The server asks only while someone is looking, every 5 s, and shares one request between everyone looking at the same
-sky. Phones glide each aircraft along its track between updates.
+What somebody looks at is asked for every 5 s, and everyone looking at the same sky shares one request. Phones glide each
+aircraft along its track between updates.
+
+Where nobody has asked for a while, and for half an hour at most, the server works out where each aircraft should be. Whoever
+looks there gets what is true as soon as it is here.
 
 ## Routes
 
 The files of Virtual Radar Server's standing data, straight from GitHub: one for each airline, and kept for a day. So
 GitHub learns which airline somebody looks at, and not which flight.
+
+Estimates follow these routes, too. For that the files of the airlines in view are fetched one after the other, and nobody
+waits for them.
 
 ## The FAA's SWIM
 

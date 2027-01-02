@@ -26,6 +26,20 @@ public sealed class TilesTests
     }
 
     [Fact]
+    public void The_squares_of_the_net_are_in_their_circles_and_cover_the_world_once()
+    {
+        var tiles = Tiles.Over(new Bbox(-180, -85, 180, 85), 250);
+        var squares = tiles.ConvertAll(tile => (tile, square: Tiles.SquareOf(tile)));
+        Assert.All(squares, each => Assert.InRange(each.square.Furthest(each.tile.Lat, each.tile.Lon), 100, 250 - Tiles.MarginNm + 1));
+        var random = new Random(3);
+        for (var i = 0; i < 500; i++)
+        {
+            var (lat, lon) = (random.NextDouble() * 160 - 80, random.NextDouble() * 360 - 180);
+            Assert.Single(squares, each => each.square.Contains(lat, lon));
+        }
+    }
+
+    [Fact]
     public void The_net_stays_where_it_is_when_the_view_moves()
     {
         var before = Tiles.Over(new Bbox(68, 6, 97, 36), 250);

@@ -14,6 +14,14 @@ public readonly record struct Bbox(double West, double South, double East, doubl
     public bool Contains(double lat, double lon) =>
         lat >= South && lat <= North && (West <= East ? lon >= West && lon <= East : lon >= West || lon <= East);
 
+    /// <summary>The same box with room for somebody who was this far outside.</summary>
+    public Bbox Grow(double distanceNm)
+    {
+        var (south, north) = (Math.Max(-90, South - distanceNm / 60), Math.Min(90, North + distanceNm / 60));
+        var aside = distanceNm / 60 / Math.Max(0.01, Math.Cos(double.DegreesToRadians(Math.Max(Math.Abs(south), Math.Abs(north)))));
+        return Width + 2 * aside >= 360 ? new Bbox(-180, south, 180, north) : new Bbox(Sphere.WrapLongitude(West - aside), south, Sphere.WrapLongitude(East + aside), north);
+    }
+
     /// <summary>The furthest corner from a point; no circle round it is large enough when the box is half the world.</summary>
     public double Furthest(double lat, double lon)
     {
