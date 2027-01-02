@@ -95,7 +95,10 @@ export function SkyScreen() {
     const ends = [flight?.origin, flight?.destination].map(
       (a) => a && ([a.lon, a.lat] as Position)
     );
-    map.current?.showRoute([ends[0], here as Position, ends[1]].filter((p) => p != null));
+    const { before = [], ahead = [] } = detail?.usual ?? {};
+    map.current?.showRoute(
+      [ends[0], ...before, here as Position, ...ahead, ends[1]].filter((p) => p != null)
+    );
     setFocus('route');
   };
 
@@ -138,6 +141,7 @@ export function SkyScreen() {
         selected={selected?.hex ?? null}
         label={aircraft && (aircraft.callsign ?? titleOf(aircraft, detail))}
         trail={detail?.trail ?? NO_TRAIL}
+        usual={detail?.usual ?? null}
         origin={flight?.origin ?? null}
         destination={flight?.destination ?? null}
         covered={covered}

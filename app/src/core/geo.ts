@@ -72,6 +72,15 @@ export function grow([w, s, e, n]: Bounds, margin: number): Bounds {
   return [wrapLon(w - dx), Math.max(-85, s - dy), wrapLon(e + dx), Math.min(85, n + dy)];
 }
 
+/** Longitudes that run on past ±180, so that a line over the date line is not drawn round the world. */
+export function unwrap(points: readonly Position[]): Position[] {
+  let last = points[0]?.[0] ?? 0;
+  return points.map(([lon, lat]) => {
+    last += wrapLon(lon - last);
+    return [last, lat];
+  });
+}
+
 /** The smallest box round `points`. */
 export function boundsOf(points: Position[]): Bounds {
   let [w, s, e, n] = [Infinity, Infinity, -Infinity, -Infinity];

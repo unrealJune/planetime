@@ -51,9 +51,12 @@ export const liveryWords = ({ name, special, credit }: Livery) => ({
   credit: `Aircraft image: ${credit}`,
 });
 
-/** Where the route came from, when it is more guess than fact. */
+/** What is more guess than fact about the route: where it goes, or else the dashed way there. */
 export function routeNoteOf(d: Detail | null): string | null {
-  return d?.flight?.routeConfidence === 'unconfirmed'
-    ? 'This aircraft isn’t on the usual path for this route, so the route may be out of date.'
-    : null;
+  if (d?.flight?.routeConfidence === 'unconfirmed')
+    return 'This aircraft isn’t on the usual path for this route, so the route may be out of date.';
+  if (!d?.flight?.destination || d.aircraft.onGround) return null;
+  return d.usual && d.usual.ahead.length > 1
+    ? `The dashed line is how ${d.usual.flights} earlier flights went, not the filed route.`
+    : 'The dashed line is the shortest way there, not the filed route.';
 }

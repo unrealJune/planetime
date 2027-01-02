@@ -9,7 +9,7 @@ import { PixelRatio, Platform, StyleSheet, Text, useWindowDimensions, View } fro
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { type Camera as Stance, frame, movedAway, pointsBetween } from '@/core/follow';
-import { type Bounds, boundsOf, greatCircle, type Position } from '@/core/geo';
+import { type Bounds, boundsOf, greatCircle, type Position, unwrap } from '@/core/geo';
 import { Look } from '@/core/look';
 import { useClient } from '@/data/session';
 import { useSettings } from '@/data/settings';
@@ -38,6 +38,7 @@ export function SkyMap({
   selected,
   label,
   trail,
+  usual,
   origin,
   destination,
   covered,
@@ -103,7 +104,7 @@ export function SkyMap({
       if (points.length < 2) return;
       following.current = null;
       onFollowChange(false);
-      const path = points.slice(1).flatMap((p, i) => greatCircle(points[i]!, p));
+      const path = unwrap(points.slice(1).flatMap((p, i) => greatCircle(points[i]!, p)));
       const room = { ...window, covered: { ...padding, left: 48, right: 48 } };
       camera.current?.easeTo({
         ...frame(boundsOf(path), room, FURTHEST_OUT),
@@ -180,6 +181,7 @@ export function SkyMap({
           selected={selected}
           label={label}
           trail={trail}
+          usual={usual}
           origin={origin}
           destination={destination}
           ground={ground}

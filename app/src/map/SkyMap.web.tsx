@@ -8,7 +8,7 @@ import {
 import { useEffect, useEffectEvent, useImperativeHandle, useRef, useState } from 'react';
 
 import { type Camera, movedAway } from '@/core/follow';
-import { type Bounds, boundsOf, greatCircle, type Position } from '@/core/geo';
+import { type Bounds, boundsOf, greatCircle, type Position, unwrap } from '@/core/geo';
 import { Look } from '@/core/look';
 import { useClient } from '@/data/session';
 import { useSettings } from '@/data/settings';
@@ -54,6 +54,7 @@ export function SkyMap({
   selected,
   label,
   trail,
+  usual,
   origin,
   destination,
   covered,
@@ -115,7 +116,7 @@ export function SkyMap({
     showRoute(points) {
       if (points.length < 2 || !map) return;
       stopFollowing();
-      const path = points.slice(1).flatMap((p, i) => greatCircle(points[i]!, p));
+      const path = unwrap(points.slice(1).flatMap((p, i) => greatCircle(points[i]!, p)));
       // fitBounds adds its padding to the map's own.
       map.setPadding({ top: 0, right: 0, bottom: 0, left: 0 });
       map.fitBounds(boundsOf(path) as LngLatBoundsLike, {
@@ -260,6 +261,7 @@ export function SkyMap({
           selected={selected}
           label={label}
           trail={trail}
+          usual={usual}
           origin={origin}
           destination={destination}
           ground={ground}
