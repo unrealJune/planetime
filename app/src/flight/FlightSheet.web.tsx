@@ -1,11 +1,11 @@
 import { type PointerEvent, useEffect, useMemo, useRef, useState } from 'react';
 
 import type { Aircraft, Airline, Detail, Shape } from '@/core/api';
-import { arrivalOf, emergencyOf, phaseOf, subtitleOf, titleOf } from '@/core/describe';
+import { emergencyOf, statusOf, subtitleOf, titleOf } from '@/core/describe';
 import { routeBoard } from '@/core/flipdot';
 import { altitude, speed, track } from '@/core/units';
 import { useSettings } from '@/data/settings';
-import { serverNow, usePhoto } from '@/data/sky';
+import { serverNow, useLivery, usePhoto } from '@/data/sky';
 import { useMapPalette } from '@/map/palette';
 import { FlipBoard } from '@/web/FlipBoard';
 import { Icon } from '@/web/Icon';
@@ -15,7 +15,7 @@ import { useKey } from '@/web/useKey';
 import { usePresence } from '@/web/usePresence';
 
 import type { FlightSheetProps } from './props';
-import { factsOf, legsOf, routeNoteOf } from './rows';
+import { factsOf, legsOf, liveryWords, routeNoteOf } from './rows';
 
 /** An island beside the map, or over its lower edge in a narrow window, where it pulls up to full height. */
 export function FlightSheet(props: FlightSheetProps) {
@@ -180,11 +180,7 @@ function Body({
         </div>
       </dl>
 
-      <p className="phase">
-        {lost
-          ? 'Out of range. This is where it was last seen.'
-          : [phaseOf(a, detail), arrivalOf(detail, serverNow())].filter(Boolean).join(' · ')}
-      </p>
+      <p className="phase">{statusOf(a, detail, lost, serverNow())}</p>
 
       {legs.length > 0 ? (
         <div className="legs">
@@ -240,20 +236,35 @@ function Route({ detail }: { detail: Detail | null }) {
 }
 
 function Airframe({ aircraft, detail }: { aircraft: Aircraft; detail: Detail | null }) {
-  const { photo } = usePhoto(aircraft.hex);
+  const { about: photo } = usePhoto(aircraft.hex);
   const url = useImage(photo?.imageUrl ?? null);
+  const { about: livery } = useLivery(aircraft.hex);
+  const drawing = useImage(livery?.imageUrl ?? null);
   const airframe = detail?.airframe;
   const registration = airframe?.registration ?? aircraft.registration;
   const name =
     airframe?.name ?? [airframe?.manufacturer, airframe?.model].filter(Boolean).join(' ');
-  if (!name && !registration && !photo) return null;
-  const credit = photo && [`© ${photo.author ?? 'Unknown'}`, photo.license].filter(Boolean);
+  if (!name && !registration && !photo && !livery) return null;
+  const words = livery && liveryWords(livery);
   return (
     <>
       <div className="airframe">
         <h3>{name || aircraft.typeCode || 'Aircraft'}</h3>
         {registration ? <span className="figure">{registration}</span> : null}
       </div>
+      {livery && words ? (
+        <>
+          <div className="livery">
+            <div style={{ aspectRatio: `${livery.width} / ${livery.height}` }}>
+              {drawing ? (
+                <img src={drawing} alt={`${words.name ?? 'The aircraft'}, drawn from the side`} />
+              ) : null}
+            </div>
+          </div>
+          {words.name ? <p className="livery-name">{words.name}</p> : null}
+          <Credit text={words.credit} url={livery.sourceUrl} />
+        </>
+      ) : null}
       {photo ? (
         <div className="photo" style={{ aspectRatio: `${photo.width} / ${photo.height}` }}>
           {url ? (
@@ -261,16 +272,22 @@ function Airframe({ aircraft, detail }: { aircraft: Aircraft; detail: Detail | n
           ) : null}
         </div>
       ) : null}
-      {credit ? (
-        photo.sourceUrl ? (
-          <a className="photo-credit" href={photo.sourceUrl} target="_blank" rel="noreferrer">
-            {credit.join(' · ')}
-            <Icon name="open" size={14} />
-          </a>
-        ) : (
-          <p className="photo-credit">{credit.join(' · ')}</p>
-        )
+      {photo ? (
+        <Credit
+          text={[`© ${photo.author ?? 'Unknown'}`, photo.license].filter(Boolean).join(' · ')}
+          url={photo.sourceUrl}
+        />
       ) : null}
     </>
+  );
+}
+
+function Credit({ text, url }: { text: string; url: string | null }) {
+  if (!url) return <p className="photo-credit">{text}</p>;
+  return (
+    <a className="photo-credit" href={url} target="_blank" rel="noreferrer">
+      {text}
+      <Icon name="open" size={14} />
+    </a>
   );
 }

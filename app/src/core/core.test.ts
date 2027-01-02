@@ -1,6 +1,6 @@
 import { type Board, routeBoard, ROWS, textBoard } from './flipdot';
 import type { Aircraft } from './api';
-import { emergencyOf, timeOf } from './describe';
+import { emergencyOf, statusOf, timeOf } from './describe';
 import { boundsOf, distanceNm, greatCircle, grow, project, turn } from './geo';
 import { COAST_MS, frameInterval, Glide } from './glide';
 import { logsBody, scrub, traceparent, tracesBody } from './otlp';
@@ -105,6 +105,49 @@ describe('glide', () => {
     g.update([{ ...dal2824, positionAt: T + 120_000 }], T + 120_000);
     expect(g.size).toBe(1);
   });
+  test('a report beats any estimate, and an estimate no report but an old one', () => {
+    const g = new Glide();
+    const guess = { ...dal2824, lat: 41, positionAt: T, estimatedSince: T - 600_000 };
+    g.update([guess], T);
+    expect(g.get('a44cfd', T)!.freshness).toBeLessThan(0.7);
+    // Older than the moment the estimate is for, and still news.
+    const fix = { ...dal2824, positionAt: T - 3000 };
+    g.update([fix], T);
+    expect(g.get('a44cfd', T)!.aircraft).toBe(fix);
+    expect(g.get('a44cfd', T)!.freshness).toBe(1);
+    // From before that report, and then from it while flying on from it here is as good.
+    g.update([{ ...guess, positionAt: T + 1000 }], T + 1000);
+    const since = { ...dal2824, lat: 39.1, estimatedSince: T - 3000 };
+    g.update([{ ...since, positionAt: T + 5000 }], T + 5000);
+    expect(g.get('a44cfd', T + 5000)!.aircraft).toBe(fix);
+    const later = T + COAST_MS;
+    g.update([{ ...since, positionAt: later }], later);
+    expect(g.get('a44cfd', later)!.aircraft.estimatedSince).toBe(T - 3000);
+  });
+  test('an estimate is flown to where the aircraft really is, also from far off', () => {
+    const g = new Glide();
+    g.update([{ ...dal2824, lat: 41, estimatedSince: T - 600_000 }], T);
+    g.update([dal2824], T);
+    expect(g.get('a44cfd', T)!.position[1]).toBeCloseTo(41, 6);
+    expect(g.get('a44cfd', T + 1400)!.position[1]).toBeCloseTo(39.2234, 2);
+  });
+  test('what a complete answer leaves out has gone, unless it is elsewhere or newer than the question', () => {
+    const g = new Glide();
+    const there = (hex: string, lon: number) => ({ ...dal2824, hex, lon });
+    g.update([there('a', -84), there('b', -84.2), there('far', -60)], T);
+    g.update([there('new', -84.1)], T + 5000);
+    const all = {
+      within: [-90, 30, -80, 45] as [number, number, number, number],
+      askedAt: T + 4000,
+    };
+    g.update([{ ...there('a', -84), positionAt: T + 6000 }], T + 6000, all);
+    const seen = () => g.all(T + 6000).map((drawn) => drawn.aircraft.hex);
+    expect(seen()).toEqual(['a', 'far', 'new']);
+    // The one that is open keeps its last place, and comes back when it is heard again.
+    expect(g.get('b', T + 6000)).not.toBeNull();
+    g.update([{ ...there('b', -84.2), positionAt: T + 7000 }], T + 7000);
+    expect(seen()).toContain('b');
+  });
   test('redraws rarely zoomed out and often zoomed in', () => {
     expect(frameInterval(4, 39)).toBe(5000);
     expect(frameInterval(10, 39)).toBeLessThan(300);
@@ -132,6 +175,12 @@ describe('words and figures', () => {
     expect(track(359.7)).toBe('000°');
     expect(verticalRate(-704, 'aviation')).toBe('−700 ft/min');
     expect(duration(72 * 60_000)).toBe('1 hr 12 min');
+  });
+  test('an estimate says since when it is one', () => {
+    expect(statusOf(dal2824, null, false, T)).toBe('Descending');
+    const guess = { ...dal2824, estimatedSince: T - 7 * 60_000 };
+    expect(statusOf(guess, null, false, T)).toBe('Estimated. Last heard from 7 min ago.');
+    expect(statusOf(guess, null, true, T)).toMatch(/^Out of range/);
   });
   test('late, early and on time', () => {
     const stop = {

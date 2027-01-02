@@ -31,6 +31,14 @@ export function arrivalOf(d: Detail | null | undefined, now: number): string | n
   return at - now < 60_000 ? 'Landing now' : `Lands in ${duration(at - now)}`;
 }
 
+/** What it is doing, in a line, and how well that is known. */
+export function statusOf(a: Aircraft, d: Detail | null, lost: boolean, now: number): string {
+  if (lost) return 'Out of range. This is where it was last seen.';
+  if (a.estimatedSince != null)
+    return `Estimated. Last heard from ${duration(Math.max(60_000, now - a.estimatedSince))} ago.`;
+  return [phaseOf(a, d), arrivalOf(d, now)].filter(Boolean).join(' · ');
+}
+
 /** The time that matters for a stop, and how far it is from the schedule. */
 export function timeOf(stop: Stop): { time: string; note: string | null; late: boolean } | null {
   const at = stop.actual ?? stop.estimated ?? stop.scheduled;

@@ -44,21 +44,21 @@ import {
 } from '@expo/ui/swift-ui/modifiers';
 import { Image } from 'expo-image';
 import { useEffect, useState } from 'react';
-import { StyleSheet, useWindowDimensions } from 'react-native';
+import { PlatformColor, StyleSheet, useWindowDimensions, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import type { Aircraft, Airport, Detail } from '@/core/api';
-import { arrivalOf, emergencyOf, phaseOf, subtitleOf, titleOf } from '@/core/describe';
+import { emergencyOf, statusOf, subtitleOf, titleOf } from '@/core/describe';
 import { altitude, speed, track } from '@/core/units';
 import { useClient } from '@/data/session';
 import { useSettings } from '@/data/settings';
-import { serverNow, usePhoto } from '@/data/sky';
+import { serverNow, useLivery, usePhoto } from '@/data/sky';
 import { sheetButton } from '@/ui/glass';
 import { useTint } from '@/ui/tint';
 
 import { Logo } from './Logo';
 import type { FlightSheetProps } from './props';
-import { factsOf, legsOf, routeNoteOf } from './rows';
+import { factsOf, legsOf, liveryWords, routeNoteOf } from './rows';
 
 const secondary = foregroundStyle({ type: 'hierarchical', style: 'secondary' });
 const tertiary = foregroundStyle({ type: 'hierarchical', style: 'tertiary' });
@@ -225,9 +225,7 @@ function Content({
           </HStack>
 
           <Text modifiers={[font({ textStyle: 'footnote' }), secondary]}>
-            {lost
-              ? 'Out of range. This is where it was last seen.'
-              : [phaseOf(a, detail), arrivalOf(detail, serverNow())].filter(Boolean).join(' · ')}
+            {statusOf(a, detail, lost, serverNow())}
           </Text>
 
           {legs.length > 0 ? (
@@ -430,13 +428,15 @@ function Facts({ aircraft, detail }: { aircraft: Aircraft; detail: Detail | null
 function Airframe({ aircraft, detail }: { aircraft: Aircraft; detail: Detail | null }) {
   const client = useClient();
   const window = useWindowDimensions();
-  const { photo, headers } = usePhoto(aircraft.hex);
+  const { about: photo, headers } = usePhoto(aircraft.hex);
+  const { about: livery, headers: liveryHeaders } = useLivery(aircraft.hex);
   const airframe = detail?.airframe;
   const registration = airframe?.registration ?? aircraft.registration;
   const name =
     airframe?.name ?? [airframe?.manufacturer, airframe?.model].filter(Boolean).join(' ');
-  if (!name && !registration && !photo) return null;
+  if (!name && !registration && !photo && !livery) return null;
   const width = Math.min(window.width, 640) - 40;
+  const words = livery && liveryWords(livery);
   return (
     <VStack alignment="leading" spacing={12} modifiers={[padding({ top: 8 })]}>
       <HStack alignment="firstTextBaseline" modifiers={[padding({ horizontal: 4 })]}>
@@ -450,6 +450,34 @@ function Airframe({ aircraft, detail }: { aircraft: Aircraft; detail: Detail | n
           </Text>
         ) : null}
       </HStack>
+      {livery && words ? (
+        <RNHostView matchContents>
+          <View style={[styles.livery, { width }]}>
+            <Image
+              source={{ uri: client.url(livery.imageUrl), headers: liveryHeaders }}
+              style={{ aspectRatio: livery.width / livery.height }}
+              contentFit="contain"
+              transition={250}
+              accessibilityLabel={`${words.name ?? 'The aircraft'}, drawn from the side`}
+            />
+          </View>
+        </RNHostView>
+      ) : null}
+      {livery && words ? (
+        <VStack alignment="leading" spacing={2}>
+          {words.name ? (
+            <Text
+              modifiers={[
+                font({ textStyle: 'subheadline', weight: 'semibold' }),
+                padding({ horizontal: 4 }),
+              ]}
+            >
+              {words.name}
+            </Text>
+          ) : null}
+          <Credit text={words.credit} url={livery.sourceUrl} />
+        </VStack>
+      ) : null}
       {photo ? (
         <RNHostView matchContents>
           <Image
@@ -495,4 +523,11 @@ function Credit({ text, url }: { text: string; url: string | null }) {
 const styles = StyleSheet.create({
   // The host only anchors the sheet: it takes no room and no touches.
   host: { position: 'absolute', width: 1, height: 1, bottom: 0, left: 0 },
+  livery: {
+    backgroundColor: PlatformColor('tertiarySystemFill'),
+    borderRadius: 22,
+    borderCurve: 'continuous',
+    paddingHorizontal: 16,
+    paddingVertical: 20,
+  },
 });

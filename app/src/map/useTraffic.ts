@@ -3,7 +3,7 @@ import { AppState } from 'react-native';
 
 import type { Airport, TrailPoint } from '@/core/api';
 import { distanceNm, greatCircle, grow, type Position, wrapLon } from '@/core/geo';
-import { type Drawn, frameInterval, type Glide } from '@/core/glide';
+import { BLEND_MS, type Drawn, frameInterval, type Glide } from '@/core/glide';
 import type { Look } from '@/core/look';
 import { serverNow } from '@/data/sky';
 
@@ -130,6 +130,7 @@ export function useTraffic(props: TrafficProps): Record<SkySource, GeoJSON.Featu
     let timer: ReturnType<typeof setTimeout> | undefined;
     let drawnAt = 0;
     let due = 0;
+    let newsAt = 0;
     const plan = (wait: number) => {
       clearTimeout(timer);
       due = Date.now() + wait;
@@ -139,7 +140,10 @@ export function useTraffic(props: TrafficProps): Record<SkySource, GeoJSON.Featu
       draw();
       drawnAt = Date.now();
       const every = frameInterval(look.zoom, look.lat);
-      plan(look.held ? Math.max(HELD_MS[0], Math.min(HELD_MS[1], every)) : every);
+      // A correction is flown in a second or so, and zoomed out the next redraw would be long after it.
+      const corrected = newsAt + BLEND_MS - drawnAt;
+      if (look.held) plan(Math.max(HELD_MS[0], Math.min(HELD_MS[1], every)));
+      else plan(corrected > 0 ? Math.min(every, Math.max(SOONEST_MS, corrected)) : every);
     };
     /** There is something new to see. */
     const soon = () => {
@@ -147,7 +151,11 @@ export function useTraffic(props: TrafficProps): Record<SkySource, GeoJSON.Featu
       if (!look.held && Date.now() + wait < due) plan(wait);
     };
     go();
-    const unwatch = [glide.watch(soon), look.watch(soon)];
+    const news = () => {
+      newsAt = Date.now();
+      soon();
+    };
+    const unwatch = [glide.watch(news), look.watch(soon)];
     const sub = AppState.addEventListener('change', (s) =>
       s === 'active' ? go() : clearTimeout(timer)
     );

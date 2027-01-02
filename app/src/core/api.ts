@@ -27,6 +27,8 @@ export interface Aircraft {
   speed: number | null;
   verticalRate: number | null;
   positionAt: number;
+  /** Nobody has reported it since then: the server flew it on from there. Null for a report. */
+  estimatedSince?: number | null;
   emergency: string | null;
   military: boolean;
 }
@@ -130,6 +132,18 @@ export interface Photo {
   sourceUrl: string | null;
 }
 
+/** What this very aircraft is painted like, drawn from the side. */
+export interface Livery {
+  name: string | null;
+  /** Not the airline's usual colors. */
+  special: boolean;
+  imageUrl: string;
+  width: number;
+  height: number;
+  credit: string;
+  sourceUrl: string;
+}
+
 export interface SearchResults {
   aircraft: { aircraft: Aircraft; title: string; subtitle: string | null }[];
   airports: Airport[];
@@ -149,6 +163,8 @@ export interface ServerInfo {
     photos: boolean;
     logos: boolean;
     flightPlans: boolean;
+    /** Missing on a server from before it existed, and so is what the server remembers of the sky. */
+    liveries?: boolean;
     /** Missing on a server from before it existed. */
     telemetry?: boolean;
   };
