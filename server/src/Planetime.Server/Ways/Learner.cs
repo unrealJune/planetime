@@ -32,6 +32,8 @@ public sealed class Learner(
     private HashSet<string> _flying = [];
     /// <summary>The first half of flights that have left that area.</summary>
     private readonly Dictionary<string, (Leg Leg, TrailPoint[] Trail)> _halves = [];
+    /// <summary>When each callsign's last flight that was learned from ended. One can look over and go on, and is still one flight.</summary>
+    private readonly Dictionary<string, long> _learned = [];
     private Circle[] _circles = [];
     private DateTimeOffset _lookOverAt, _saveAt;
     private long _saved;
@@ -89,6 +91,10 @@ public sealed class Learner(
     private void Save()
     {
         _saveAt = clock.GetUtcNow() + SaveEvery;
+        foreach (var (callsign, at) in _learned)
+        {
+            if (Now - at > LongestFlight) _learned.Remove(callsign);
+        }
         if (known.Changes == _saved) return;
         _saved = known.Changes;
         known.Tidy();
@@ -100,13 +106,13 @@ public sealed class Learner(
     {
         if (FlightNumbers.Read(callsign, airlines) is null) return;
         var flight = Flown.LastFlight(trail);
-        if (flight.Count < 2) return;
+        if (flight.Count < 2 || IsLearned(callsign, flight)) return;
 
         // It may have set out where our own service saw it.
         if (_halves.TryGetValue(callsign, out var half) && half.Trail[^1].At < flight[0].At && flight[0].At - half.Trail[0].At < LongestFlight)
         {
             _halves.Remove(callsign);
-            if (known.Learn(half.Leg, [.. half.Trail, .. flight])) return;
+            if (Learn(callsign, half.Leg, [.. half.Trail, .. flight])) return;
         }
 
         var stops = routes.IsAtHand(callsign) ? await routes.FindAsync(callsign, stopping) : null;
@@ -117,18 +123,27 @@ public sealed class Learner(
         }
         if (stops is not null && Flown.Which(Legs.Of(stops), flight) is { } listed)
         {
-            known.Learn(listed, flight);
+            Learn(callsign, listed, flight);
             return;
         }
         if (Flown.Seen(airports, flight) is { } seen)
         {
-            known.Learn(seen, flight);
-            known.LearnCallsign(callsign, seen);
+            if (Learn(callsign, seen, flight)) known.LearnCallsign(callsign, seen);
             return;
         }
         // Having seen where it goes more than once, less of a flight will do.
-        if (Flown.Which(known.LegsOf(callsign), flight) is { } habit) known.Learn(habit, flight);
+        if (Flown.Which(known.LegsOf(callsign), flight) is { } habit) Learn(callsign, habit, flight);
     }
+
+    private bool Learn(string callsign, Leg leg, IReadOnlyList<TrailPoint> flight)
+    {
+        if (!known.Learn(leg, flight)) return false;
+        _learned[callsign] = flight[^1].At;
+        return true;
+    }
+
+    /// <summary>Whether this is the flight that was learned from last, seen again after it had been silent.</summary>
+    private bool IsLearned(string callsign, IReadOnlyList<TrailPoint> flight) => _learned.TryGetValue(callsign, out var until) && flight[0].At < until;
 
     /// <summary>Asks our own service who is there, and about everybody who was in the air last time and has landed or left.</summary>
     private async Task LookOverAsync(Feed own, CancellationToken stopping)
@@ -169,9 +184,9 @@ public sealed class Learner(
     {
         if (await swim.FindAsync(callsign, stopping) is not { } filed || airports.Find(filed.Origin) is not { } from || airports.Find(filed.Destination) is not { } to) return;
         var (leg, flight) = (new Leg(from, to), Flown.LastFlight(filed.Track));
-        if (flight.Count < 2) return;
+        if (flight.Count < 2 || IsLearned(callsign, flight)) return;
         if (!borders.IsKept(from.Lat, from.Lon) && store.Before(callsign, flight[0].At, LongestFlight) is { Count: > 0 } before) flight = [.. Flown.LastFlight(before), .. flight];
-        if (known.Learn(leg, flight) || borders.IsKept(to.Lat, to.Lon)) return;
+        if (Learn(callsign, leg, flight) || borders.IsKept(to.Lat, to.Lon)) return;
 
         foreach (var (old, half) in _halves)
         {
