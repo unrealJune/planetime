@@ -15,6 +15,9 @@ public sealed record RoutesOptions
     /// an airline has too many routes for one file. Empty turns free routes off.
     /// </summary>
     public string UrlTemplate { get; init; } = "https://raw.githubusercontent.com/vradarserver/standing-data/main/routes/schema-01/{folder}/{airline}-{part}.csv";
+
+    /// <summary>Remember which ways airline flights take, and where those go that the files don't know.</summary>
+    public bool Learn { get; init; } = true;
 }
 
 /// <summary>

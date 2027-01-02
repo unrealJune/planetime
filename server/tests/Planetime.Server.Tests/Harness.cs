@@ -275,6 +275,7 @@ public sealed class TestApp : IDisposable
             ["Feeds:Sources:0:MinIntervalMs"] = "0",
             // Tests count requests, and this makes some of its own.
             ["Feeds:World:Enabled"] = "false",
+            ["Routes:Learn"] = "false",
         };
         if (oidc)
         {

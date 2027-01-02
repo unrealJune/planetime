@@ -256,7 +256,7 @@ public sealed class KnownTests
             rig.Itineraries.Want(seen.Aircraft, lookedAt: true);
             return rig.Itineraries.TryFind("JAL407", out stops);
         });
-        Assert.Equal(true, Legs.Choose(stops!, seen.Aircraft[0])?.Likely);
+        Assert.Equal(true, Legs.Choose(Legs.Of(stops!), seen.Aircraft[0])?.Likely);
 
         rig.Clock.Pass(900);
         var there = Assert.Single(rig.Feed.Recall(new Bbox(130, 30, 160, 50)).Aircraft);

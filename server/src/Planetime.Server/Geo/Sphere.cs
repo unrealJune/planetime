@@ -35,17 +35,21 @@ public static class Sphere
     }
 
     /// <summary>How far a point lies from the great-circle segment between two others.</summary>
-    public static double DistanceToSegment(double lat, double lon, double fromLat, double fromLon, double toLat, double toLon)
+    public static double DistanceToSegment(double lat, double lon, double fromLat, double fromLon, double toLat, double toLon) =>
+        Along(lat, lon, fromLat, fromLon, toLat, toLon).Aside;
+
+    /// <summary>The place on a great-circle segment that is nearest to a point: how far along it is, and how far from the point.</summary>
+    public static (double Along, double Aside) Along(double lat, double lon, double fromLat, double fromLon, double toLat, double toLon)
     {
         var fromStart = Distance(fromLat, fromLon, lat, lon);
         var length = Distance(fromLat, fromLon, toLat, toLon);
-        if (length < 0.1) return fromStart;
+        if (length < 0.1) return (0, fromStart);
 
         var angle = double.DegreesToRadians(Bearing(fromLat, fromLon, lat, lon) - Bearing(fromLat, fromLon, toLat, toLon));
         var cross = Math.Asin(Math.Sin(fromStart / RadiusNm) * Math.Sin(angle));
         var along = Math.Atan2(Math.Sin(fromStart / RadiusNm) * Math.Cos(angle), Math.Cos(fromStart / RadiusNm)) * RadiusNm;
-        if (along < 0) return fromStart;
-        return along > length ? Distance(lat, lon, toLat, toLon) : Math.Abs(cross) * RadiusNm;
+        if (along < 0) return (0, fromStart);
+        return along > length ? (length, Distance(lat, lon, toLat, toLon)) : (along, Math.Abs(cross) * RadiusNm);
     }
 
     /// <summary>The smaller angle between two headings, 0 to 180.</summary>

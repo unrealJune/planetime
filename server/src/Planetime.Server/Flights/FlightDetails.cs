@@ -4,13 +4,14 @@ using Planetime.Server.Geo;
 using Planetime.Server.Logos;
 using Planetime.Server.Reference;
 using Planetime.Server.Swim;
+using Planetime.Server.Ways;
 
 namespace Planetime.Server.Flights;
 
 // The answer of GET /api/v1/aircraft/{hex}. See docs/API.md.
 public sealed record AircraftDetail(
     long Now, long RefreshAfterMs, FeedStatus Feed, Aircraft Aircraft, Flight? Flight, Airframe Airframe,
-    IReadOnlyList<TrailPoint> Trail, Progress? Progress, FlightPlan? Plan);
+    IReadOnlyList<TrailPoint> Trail, Usual? Usual, Progress? Progress, FlightPlan? Plan);
 
 public sealed record Flight(string Number, string Callsign, Airline Airline, Airport? Origin, Airport? Destination, string? RouteConfidence);
 
@@ -18,16 +19,22 @@ public sealed record Airline(string Icao, string? Iata, string Name, string? Log
 
 public sealed record Airframe(string? TypeCode, string? Manufacturer, string? Model, string? Name, string? Kind, string? Registration, string? Country);
 
+/// <summary>How flights between the same airports get there. Lines of <c>[lon, lat]</c>.</summary>
+public sealed record Usual(int Flights, IReadOnlyList<double[]> Before, IReadOnlyList<double[]> Ahead);
+
 public sealed record Progress(double Fraction, int FlownNm, int RemainingNm, long? EtaMs);
 
 /// <summary>Puts everything known about one aircraft together for its sheet.</summary>
 public sealed class FlightDetails(
     AircraftStore store, LiveFeed feed, Routes routes, SwimClient swim, Airlines airlines, Airports airports, AircraftTypes types,
-    Countries countries, AirlineLogos logos, OpenSky past, TimeProvider clock)
+    Countries countries, AirlineLogos logos, OpenSky past, KnownWays known, TimeProvider clock)
 {
     private static readonly TimeSpan Visible = TimeSpan.FromMinutes(10);
     // What is not here by then arrives with the next refresh; the sheet should not wait for it.
     private static readonly TimeSpan Patience = TimeSpan.FromSeconds(2.5);
+
+    /// <summary>First seen this near to the airport, a flight has only just left, and nothing is missing.</summary>
+    private const double LeftNm = 10;
 
     /// <summary>When to ask again while the way it has come is being looked up.</summary>
     private const long PastSoonMs = 1500;
@@ -41,8 +48,8 @@ public sealed class FlightDetails(
 
     public async Task<AircraftDetail?> DescribeAsync(string hex, CancellationToken cancel)
     {
-        if (Find(hex) is not { } before) return null;
-        var view = await feed.FollowAsync(before, cancel);
+        if (Find(hex) is not { } shown) return null;
+        var view = await feed.FollowAsync(shown, cancel);
         // An estimate can end here, when the aircraft isn't where it should be.
         if (Find(hex) is not { } seen) return null;
         var aircraft = seen.Now ?? seen.Aircraft;
@@ -50,16 +57,31 @@ public sealed class FlightDetails(
         var named = FlightNumbers.Read(aircraft.Callsign, airlines);
         Flight? flight = null;
         FiledFlight? filed = null;
+        Leg? leg = null;
         if (named is var (airline, number))
         {
             var route = SoonAsync(routes.FindAsync(airline.Icao + aircraft.Callsign![3..], cancel), cancel);
             filed = await SoonAsync(swim.FindAsync(aircraft.Callsign!, cancel), cancel);
-            var (leg, confidence) = Settle(aircraft, await route, filed);
+            (leg, var confidence) = Settle(aircraft, await route, filed);
             flight = new Flight(number, aircraft.Callsign!, new Airline(airline.Icao, airline.Iata, airline.Name, logos.UrlFor(airline)), leg?.Origin, leg?.Destination, confidence);
         }
 
-        var refreshAfter = filed is null && past.Ask(seen) ? Math.Min(view.RefreshAfterMs, PastSoonMs) : view.RefreshAfterMs;
-        return new AircraftDetail(Now, refreshAfter, view.Feed, aircraft, flight, Describe(aircraft), Trail(seen, filed), Measure(aircraft, flight), filed?.Plan);
+        var trail = Trail(seen, filed);
+        var ahead = leg is null || aircraft.OnGround ? null : known.Onward(leg, aircraft.Lat, aircraft.Lon, aircraft.Track);
+        var before = leg is null || aircraft.OnGround ? null : Before(leg, trail, aircraft);
+        var usual = (ahead ?? before) is { } way ? new Usual(way.Flights, [.. before?.Draw().Reverse() ?? []], ahead?.Draw() ?? []) : null;
+
+        // Where flights usually come from is known here, and OpenSky has better things to do.
+        var refreshAfter = filed is null && before is null && past.Ask(seen) ? Math.Min(view.RefreshAfterMs, PastSoonMs) : view.RefreshAfterMs;
+        return new AircraftDetail(Now, refreshAfter, view.Feed, aircraft, flight, Describe(aircraft), trail, usual, Measure(aircraft, leg, ahead), filed?.Plan);
+    }
+
+    /// <summary>The way back from where it was first seen. Null when it was seen from the beginning, or comes from somewhere unusual.</summary>
+    private Followed? Before(Leg leg, IReadOnlyList<TrailPoint> trail, Aircraft aircraft)
+    {
+        if (trail is not [var first, ..] || Sphere.Distance(first.Lat, first.Lon, leg.Origin.Lat, leg.Origin.Lon) < LeftNm) return null;
+        var next = trail.FirstOrDefault(point => Sphere.Distance(first.Lat, first.Lon, point.Lat, point.Lon) > 2);
+        return known.Back(leg, first.Lat, first.Lon, next.At > 0 ? Sphere.Bearing(first.Lat, first.Lon, next.Lat, next.Lon) : aircraft.Track);
     }
 
     public Airframe Describe(Aircraft aircraft)
@@ -72,27 +94,32 @@ public sealed class FlightDetails(
     private (Leg? Leg, string? Confidence) Settle(Aircraft aircraft, IReadOnlyList<Airport>? route, FiledFlight? filed)
     {
         if (airports.Find(filed?.Origin) is { } from && airports.Find(filed?.Destination) is { } to) return (new Leg(from, to), "filed");
-        if (route is null) return (null, null);
+        var seen = known.LegsOf(aircraft.Callsign);
+        if (route is null && seen.Count == 0) return (null, null);
 
-        foreach (var (old, settled) in _settled)
+        foreach (var (flight, settled) in _settled)
         {
-            if (Now - settled.At > TimeSpan.FromMinutes(30).TotalMilliseconds) _settled.TryRemove(old, out _);
+            if (Now - settled.At > TimeSpan.FromMinutes(30).TotalMilliseconds) _settled.TryRemove(flight, out _);
         }
 
         var key = (aircraft.Hex, aircraft.Callsign!);
-        if (_settled.TryGetValue(key, out var known))
+        if (_settled.TryGetValue(key, out var old))
         {
             // Having landed, the same callsign may set out again on the next leg.
-            var landed = aircraft.OnGround && Sphere.Distance(aircraft.Lat, aircraft.Lon, known.Leg.Destination.Lat, known.Leg.Destination.Lon) < 5;
-            if (!(known.Landed && !aircraft.OnGround) && Legs.Misfit(known.Leg, aircraft) < Legs.Absurd)
+            var landed = aircraft.OnGround && Sphere.Distance(aircraft.Lat, aircraft.Lon, old.Leg.Destination.Lat, old.Leg.Destination.Lon) < 5;
+            if (!(old.Landed && !aircraft.OnGround) && Legs.Misfit(old.Leg, aircraft) < Legs.Absurd)
             {
-                _settled[key] = known with { At = Now, Landed = known.Landed || landed };
-                return (known.Leg, "likely");
+                _settled[key] = old with { At = Now, Landed = old.Landed || landed };
+                return (old.Leg, "likely");
             }
             _settled.TryRemove(key, out _);
         }
 
-        if (Legs.Choose(route, aircraft) is not var (leg, likely)) return (null, null);
+        // What the files say comes first. They can be old, and then what was seen here fits better.
+        bool IsUsual(Leg leg) => known.Onward(leg, aircraft.Lat, aircraft.Lon, aircraft.Track) is not null;
+        var found = route is null ? null : Legs.Choose(Legs.Of(route), aircraft, IsUsual);
+        if (found is not { Likely: true }) found = Legs.Choose(seen, aircraft, IsUsual) ?? found;
+        if (found is not var (leg, likely)) return (null, null);
         if (likely) _settled[key] = new SettledLeg(leg, Now, false);
         return (leg, likely ? "likely" : "unconfirmed");
     }
@@ -108,11 +135,11 @@ public sealed class FlightDetails(
         return [.. seen.Trail.Where(point => point.At >= tookOff && point.At < first.At), .. filed.Track, .. seen.Trail.Where(point => point.At > last.At)];
     }
 
-    private Progress? Measure(Aircraft aircraft, Flight? flight)
+    private Progress? Measure(Aircraft aircraft, Leg? leg, Followed? way)
     {
-        if (flight is not { Origin: { } origin, Destination: { } destination }) return null;
-        var flown = Sphere.Distance(origin.Lat, origin.Lon, aircraft.Lat, aircraft.Lon);
-        var remaining = Sphere.Distance(aircraft.Lat, aircraft.Lon, destination.Lat, destination.Lon);
+        if (leg is not var (origin, destination)) return null;
+        var remaining = way?.RemainingNm ?? Sphere.Distance(aircraft.Lat, aircraft.Lon, destination.Lat, destination.Lon);
+        var flown = way is not null ? way.LengthNm - remaining : Sphere.Distance(origin.Lat, origin.Lon, aircraft.Lat, aircraft.Lon);
         long? eta = aircraft is { OnGround: false, Speed: > 60 and var speed } ? Now + (long)(Hours(remaining, Pace(aircraft, remaining, speed)) * 3_600_000) : null;
         return new Progress(Math.Round(flown / Math.Max(1, flown + remaining), 3), (int)Math.Round(flown), (int)Math.Round(remaining), eta);
     }
