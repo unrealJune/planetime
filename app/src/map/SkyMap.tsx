@@ -1,7 +1,6 @@
 import {
   Camera,
   type CameraRef,
-  type LngLatBounds,
   LogManager,
   Map as MapView,
 } from '@maplibre/maplibre-react-native';
@@ -9,7 +8,7 @@ import { useEffect, useImperativeHandle, useRef, useState } from 'react';
 import { PixelRatio, Platform, StyleSheet, Text, useWindowDimensions, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
-import { type Camera as Stance, movedAway, pointsBetween } from '@/core/follow';
+import { type Camera as Stance, frame, movedAway, pointsBetween } from '@/core/follow';
 import { type Bounds, boundsOf, greatCircle, type Position } from '@/core/geo';
 import { Look } from '@/core/look';
 import { useClient } from '@/data/session';
@@ -91,10 +90,11 @@ export function SkyMap({
       following.current = null;
       onFollowChange(false);
       const path = points.slice(1).flatMap((p, i) => greatCircle(points[i]!, p));
-      camera.current?.fitBounds(boundsOf(path) as LngLatBounds, {
-        padding: { ...padding, left: 48, right: 48 },
+      const room = { ...window, covered: { ...padding, left: 48, right: 48 } };
+      camera.current?.easeTo({
+        ...frame(boundsOf(path), room, FURTHEST_OUT),
+        padding: { top: 0, right: 0, bottom: 0, left: 0 },
         duration: 1100,
-        easing: 'ease',
       });
     },
     faceNorth() {
