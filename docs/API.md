@@ -128,7 +128,8 @@ for later. A view that takes several requests fills from the middle outward, one
 ```
 
 - `estimatedSince` is null for a position that was reported. Otherwise nobody has reported this aircraft since then, and
-  the server has flown it on from there: along its route where that is known, else straight ahead. `positionAt` is then
+  the server has flown it on from there: as flights on its route usually go where that is known, else straight to its
+  destination, else straight ahead. `positionAt` is then
   the moment the estimate is for, and `lat`, `lon`, `track` and `altitude` are as good as the guess.
 - An answer is complete for its box. An aircraft that an app still shows there and that isn't in it has landed or left.
   (Not when `truncated`, and not with `known`.)
@@ -212,8 +213,9 @@ source is asked again after 30 s at the earliest, however often an app comes bac
   (from the plan). The app marks an unconfirmed route as such.
 - `trail`: `[lon, lat, altitude|null, at]`, oldest first. With the SWIM service it starts where that first saw the
   flight. Otherwise it is what this server has seen, also before a restart and before an ocean. With OpenSky switched on it
-  is also what that saw since takeoff, unless `usual` says how flights get there. While OpenSky is being asked, `refreshAfterMs` is 1500 at most. Two points that are more
-  than 20 minutes and 60 nautical miles apart have a part between them that nobody saw.
+  is also what that saw since takeoff, unless `usual` says where the flight came from. While OpenSky is being asked,
+  `refreshAfterMs` is 1500 at most. Two points that are more than 20 minutes and 60 nautical miles apart have a part between
+  them that nobody saw.
 - `usual`: how flights between these two airports get there, from those that this server has seen. Lines of at most 60
   `[lon, lat]`, with longitudes in -180 to 180, so a line can jump over the date line. They are not what this flight has
   done or has filed, and an app says so.

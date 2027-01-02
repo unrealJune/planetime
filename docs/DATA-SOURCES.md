@@ -41,6 +41,23 @@ GitHub learns which airline somebody looks at, and not which flight.
 Estimates follow these routes, too. For that the files of the airlines in view are fetched one after the other, and nobody
 waits for them.
 
+## Usual ways
+
+With `Routes:Learn`, which is on by default, the server writes down how airline flights get from one airport to another: from
+its own sky, when a flight is over. There are far fewer pairs of airports than flights, so after some days it knows how most
+flights go on and where they came from, without asking anybody.
+
+- **What is kept:** two airports, up to six lines between them, how many flights took each and on which day the last one did.
+  For callsigns that the free routes don't know, also between which airports they fly. It is in `DATA_DIR/ways.gz`.
+- **What is not:** aircraft, registrations, times, and anybody who isn't an airline. Military flights aren't either.
+- **Only from what was reported here.** Estimates, and flights that OpenSky was asked about, are left out.
+- **Only what may be shown.** Over the United States it learns from SWIM, which leaves out what has to stay hidden.
+- **When it counts:** from the second flight on the same way, seen for most of it. A line is forgotten when nobody has flown
+  it for 200 days, a callsign after 60.
+
+For the callsigns of flights that are over, the routes of every airline are fetched from GitHub once a day, one file a second
+at most. GitHub then learns nothing about who looks at what.
+
 ## Every livery
 
 Drawings of single aircraft in the colors they really wear. [Its page on use](https://everylivery.com/use) allows them
@@ -52,9 +69,10 @@ for 30 days, and aircraft without one for a day. If the pages change, drawings a
 
 ## The OpenSky Network
 
-Off by default. With `OpenSky:Enabled=true` the server asks [its API](https://openskynetwork.github.io/opensky-api/rest.html)
-where a flight has been since takeoff, when somebody opens an aircraft that was first seen in the air. That is one question
-for each flight, and none about a flight that SWIM knows or that is in SWIM's area. What OpenSky says about that area is
+Off by default, and needed less with every day that the server [learns usual ways](#usual-ways). With `OpenSky:Enabled=true`
+the server asks [its API](https://openskynetwork.github.io/opensky-api/rest.html)
+where a flight has been since takeoff, when somebody opens an aircraft that was first seen in the air and no usual way says
+where it came from. That is one question for each flight, and none about a flight that SWIM knows or that is in SWIM's area. What OpenSky says about that area is
 thrown away: it would show what SWIM leaves out on purpose.
 
 It needs no account. Each address has 400 credits a day for these questions, and one costs 4, so about 100 flights. After
