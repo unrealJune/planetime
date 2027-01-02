@@ -1,17 +1,17 @@
-import { useEffect, useEffectEvent, useMemo, useState } from 'react';
+import { useEffect, useEffectEvent, useMemo, useRef, useState } from 'react';
 import { AppState } from 'react-native';
 
 import type { Airport, TrailPoint } from '@/core/api';
-import { greatCircle, type Position, wrapLon } from '@/core/geo';
+import { distanceNm, greatCircle, grow, type Position, wrapLon } from '@/core/geo';
 import { type Drawn, frameInterval, type Glide } from '@/core/glide';
+import type { Look } from '@/core/look';
 import { serverNow } from '@/data/sky';
 
 import type { SkySource } from './layers';
 
 export interface TrafficProps {
   glide: Glide;
-  zoom: number;
-  lat: number;
+  look: Look;
   selected: string | null;
   trail: TrailPoint[];
   destination: Airport | null;
@@ -32,6 +32,9 @@ const line = (coordinates: Position[], properties: object = {}): GeoJSON.Feature
   geometry: { type: 'LineString', coordinates },
 });
 
+/** To a meter. All of it is written out as text on its way to the map, and short numbers are quicker. */
+const tidy = (degrees: number) => Math.round(degrees * 1e5) / 1e5;
+
 function plane({ aircraft: a, position, track, freshness }: Drawn): GeoJSON.Feature {
   return {
     type: 'Feature',
@@ -46,7 +49,7 @@ function plane({ aircraft: a, position, track, freshness }: Drawn): GeoJSON.Feat
       // Collisions between labels: the higher aircraft keeps its name.
       order: -(a.altitude ?? 0),
     },
-    geometry: { type: 'Point', coordinates: position },
+    geometry: { type: 'Point', coordinates: [tidy(position[0]), tidy(position[1])] },
   };
 }
 
@@ -69,18 +72,36 @@ interface Frame {
 
 const BLANK: Frame = { traffic: EMPTY, chosen: EMPTY, tip: EMPTY, ahead: EMPTY };
 
+/** Planes this far outside the view, as a part of it, are drawn as well, so that a pan doesn't run into nothing. */
+const MARGIN = 0.5;
+const SOONEST_MS = 66;
+/** While the map is being moved it needs the time for itself, and nobody sees an aircraft creep. */
+const HELD_MS = [250, 600] as const;
+
 /**
  * Everything that flies. It redraws on its own clock, apart from the rest of the screen, at the
- * slowest rate that still looks continuous at this zoom.
+ * slowest rate that still looks continuous at this zoom, and when there is something new.
  */
 export function useTraffic(props: TrafficProps): Record<SkySource, GeoJSON.FeatureCollection> {
-  const { glide, zoom, lat, selected, trail, altitudeColors } = props;
+  const { glide, look, selected, trail, altitudeColors } = props;
   const [frame, setFrame] = useState<Frame>(BLANK);
+  const ahead = useRef<{ from: Position; to: Airport; line: GeoJSON.FeatureCollection }>(null);
+
+  /** The way ahead hardly changes, and its old end is hidden under the trail. So it is made anew only now and then. */
+  const wayTo = (to: Airport, from: Position) => {
+    const old = ahead.current;
+    // Eight points on the screen.
+    const far = (8 * 42 * Math.cos((look.lat * Math.PI) / 180)) / 2 ** look.zoom;
+    if (old?.to.icao === to.icao && distanceNm(old.from, from) < far) return old.line;
+    const line_ = collection([line(greatCircle(from, [to.lon, to.lat]))]);
+    ahead.current = { from, to, line: line_ };
+    return line_;
+  };
 
   const draw = useEffectEvent(() => {
     const now = serverNow();
     const others: GeoJSON.Feature[] = [];
-    for (const drawn of glide.all(now)) {
+    for (const drawn of glide.all(now, look.bounds && grow(look.bounds, MARGIN))) {
       if (drawn.aircraft.hex === selected) continue;
       if (drawn.aircraft.onGround && !props.ground) continue;
       others.push(plane(drawn));
@@ -101,27 +122,41 @@ export function useTraffic(props: TrafficProps): Record<SkySource, GeoJSON.Featu
             line(unwrap([[last[0], last[1]], me.position]), { alt: me.aircraft.altitude ?? 0 }),
           ])
         : EMPTY,
-      ahead: flying ? collection([line(greatCircle(me.position, [to.lon, to.lat]))]) : EMPTY,
+      ahead: flying ? wayTo(to, me.position) : EMPTY,
     });
   });
 
-  const every = frameInterval(zoom, lat);
   useEffect(() => {
-    let timer: ReturnType<typeof setInterval> | undefined;
-    const start = () => {
-      clearInterval(timer);
-      draw();
-      timer = setInterval(draw, every);
+    let timer: ReturnType<typeof setTimeout> | undefined;
+    let drawnAt = 0;
+    let due = 0;
+    const plan = (wait: number) => {
+      clearTimeout(timer);
+      due = Date.now() + wait;
+      timer = setTimeout(go, wait);
     };
-    start();
+    const go = () => {
+      draw();
+      drawnAt = Date.now();
+      const every = frameInterval(look.zoom, look.lat);
+      plan(look.held ? Math.max(HELD_MS[0], Math.min(HELD_MS[1], every)) : every);
+    };
+    /** There is something new to see. */
+    const soon = () => {
+      const wait = Math.max(0, drawnAt + SOONEST_MS - Date.now());
+      if (!look.held && Date.now() + wait < due) plan(wait);
+    };
+    go();
+    const unwatch = [glide.watch(soon), look.watch(soon)];
     const sub = AppState.addEventListener('change', (s) =>
-      s === 'active' ? start() : clearInterval(timer)
+      s === 'active' ? go() : clearTimeout(timer)
     );
     return () => {
-      clearInterval(timer);
+      clearTimeout(timer);
+      unwatch.forEach((stop) => stop());
       sub.remove();
     };
-  }, [every, selected, trail, props.destination, props.ground]);
+  }, [glide, look, selected, trail, props.destination, props.ground]);
 
   const flown = useMemo(() => {
     const points = unwrap(trail.map(([lon, lat]) => [lon, lat]));

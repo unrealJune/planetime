@@ -9,9 +9,11 @@ import { useEffect, useEffectEvent, useImperativeHandle, useRef, useState } from
 
 import { type Camera, movedAway } from '@/core/follow';
 import { type Bounds, boundsOf, greatCircle, type Position } from '@/core/geo';
+import { Look } from '@/core/look';
 import { useClient } from '@/data/session';
-import { settings, useSettings } from '@/data/settings';
+import { useSettings } from '@/data/settings';
 import { serverNow } from '@/data/sky';
+import { lastView } from '@/data/view';
 import { ISLAND, isWide } from '@/web/layout';
 import { Sky } from '@/web/Sky';
 
@@ -67,8 +69,8 @@ export function SkyMap({
   const following = useRef<string | null>(null);
   const [map, setMap] = useState<MapLibreMap | null>(null);
   const [loads, setLoads] = useState(0);
-  const [start] = useState(() => settings.get().view ?? FIRST_VIEW);
-  const [view, setView] = useState({ zoom: start.zoom, lat: start.center[1] });
+  const [start] = useState(() => lastView.get() ?? FIRST_VIEW);
+  const [look] = useState(() => new Look(start.zoom, start.center[1]));
   const style = client.url(
     palette.dark ? client.info.map.darkStyleUrl : client.info.map.lightStyleUrl
   );
@@ -136,12 +138,14 @@ export function SkyMap({
   const arrived = useEffectEvent((m: MapLibreMap) => {
     const { lng, lat } = m.getCenter().wrap();
     setBearing(m.getBearing());
-    setView({ zoom: Math.round(m.getZoom() * 4) / 4, lat: Math.round(lat) });
-    settings.set({ view: { center: [lng, lat], zoom: m.getZoom() } });
-    onBounds(m.getBounds().toArray().flat() as Bounds);
+    const bounds = m.getBounds().toArray().flat() as Bounds;
+    look.settle(m.getZoom(), lat, bounds);
+    lastView.set({ center: [lng, lat], zoom: m.getZoom() });
+    onBounds(bounds);
   });
   const taken = useEffectEvent((m: MapLibreMap) => {
     held.current ??= stanceOf(m);
+    look.hold();
   });
   const released = useEffectEvent((m: MapLibreMap) => {
     const from = held.current;
@@ -200,6 +204,7 @@ export function SkyMap({
       released(m);
     });
     m.on('rotate', () => setBearing(m.getBearing()));
+    m.on('move', () => look.pass(m.getBounds().toArray().flat() as Bounds));
     m.on('click', (event) => pressed(event));
     m.on('mousemove', (event) => pointed(event));
     m.on('error', ({ error }) => mapProblem('error', error.message));
@@ -250,8 +255,7 @@ export function SkyMap({
           style={loads}
           glide={glide}
           palette={palette}
-          zoom={view.zoom}
-          lat={view.lat}
+          look={look}
           selected={selected}
           label={label}
           trail={trail}

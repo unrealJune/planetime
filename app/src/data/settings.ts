@@ -13,7 +13,6 @@ export interface Settings {
   ground: boolean;
   altitudeColors: boolean;
   serverUrl: string | null;
-  view: { center: [number, number]; zoom: number } | null;
 }
 
 const DEFAULTS: Settings = {
@@ -21,17 +20,26 @@ const DEFAULTS: Settings = {
   mapTheme: 'dark',
   callsigns: true,
   ground: true,
-  altitudeColors: false,
+  altitudeColors: true,
   serverUrl: HOME ?? (process.env.EXPO_PUBLIC_SERVER_URL || null),
-  view: null,
 };
-const KEY = 'settings.v1';
+const KEY = 'settings.v2';
+
+/** The first version kept the colors off unless somebody found the switch, and that isn't a choice worth keeping. */
+function first(): Partial<Settings> {
+  const { units, mapTheme, callsigns, ground, serverUrl } = JSON.parse(
+    storage.get('settings.v1') ?? '{}'
+  );
+  return Object.fromEntries(
+    Object.entries({ units, mapTheme, callsigns, ground, serverUrl }).filter(([, v]) => v != null)
+  );
+}
 
 let current: Settings = (() => {
   try {
     return {
       ...DEFAULTS,
-      ...JSON.parse(storage.get(KEY) ?? '{}'),
+      ...(JSON.parse(storage.get(KEY) ?? 'null') ?? first()),
       ...(HOME && { serverUrl: HOME }),
     };
   } catch {
