@@ -4,7 +4,7 @@ import { emergencyOf, statusOf, timeOf } from './describe';
 import { boundsOf, distanceNm, greatCircle, grow, project, turn } from './geo';
 import { COAST_MS, frameInterval, Glide } from './glide';
 import { logsBody, scrub, traceparent, tracesBody } from './otlp';
-import { wayBehind } from './path';
+import { pieces, wayBehind } from './path';
 import { altitude, duration, speed, track, verticalRate } from './units';
 
 const MCO: [number, number] = [-81.309, 28.4294];
@@ -72,8 +72,8 @@ describe('the way behind', () => {
     const { seen, unseen } = wayBehind(JFK, [at(-12, 53, 0), at(-11.5, 53, 2)]);
     expect(seen).toHaveLength(1);
     expect(unseen).toHaveLength(1);
-    expect(unseen[0]![0]).toEqual([expect.closeTo(-73.78), expect.closeTo(40.64)]);
-    expect(unseen[0]!.at(-1)).toEqual([expect.closeTo(-12), expect.closeTo(53)]);
+    expect(unseen[0]!.way[0]).toEqual([expect.closeTo(-73.78), expect.closeTo(40.64)]);
+    expect(unseen[0]!.way.at(-1)).toEqual([expect.closeTo(-12), expect.closeTo(53)]);
   });
   test('an ocean between two points is not drawn as if it had been seen', () => {
     const { seen, unseen } = wayBehind(JFK, [
@@ -92,13 +92,32 @@ describe('the way behind', () => {
       at(-73.6, 40.8, 60),
       at(-73.5, 40.9, 62),
     ];
-    expect(wayBehind(JFK, trail)).toEqual({ seen: [trail], unseen: [] });
+    expect(wayBehind(JFK, trail)).toEqual({ seen: [trail], unseen: [], open: false });
     expect(wayBehind(null, trail).unseen).toEqual([]);
-    expect(wayBehind(JFK, [])).toEqual({ seen: [], unseen: [] });
+    expect(wayBehind(JFK, [])).toEqual({ seen: [], unseen: [], open: false });
   });
   test('over the Pacific it goes the short way', () => {
     const { unseen } = wayBehind(airport(139.78, 35.55), [at(-140, 50, 0)]);
-    expect(unseen[0]!.at(-1)![0]).toBeCloseTo(220);
+    expect(unseen[0]!.way.at(-1)![0]).toBeCloseTo(220);
+  });
+  test('a way from nowhere fades in, and every other one is drawn in full', () => {
+    const trail = [at(0, 50, 0), at(1, 50, 5), at(8, 50, 40)];
+    expect(wayBehind(null, trail).open).toBe(true);
+    expect(wayBehind(JFK, trail).open).toBe(false);
+    const climbing: TrailPoint[] = [[0, 50, 3000, T], ...trail.slice(1)];
+    expect(wayBehind(null, climbing).open).toBe(false);
+
+    expect(pieces(trail, false).map((piece) => piece.strength)).toEqual([1, 1]);
+    const drawn = pieces(trail, true);
+    const strengths = drawn.map((piece) => piece.strength);
+    expect(strengths).toEqual([...strengths].sort((a, b) => a - b));
+    expect(strengths[0]).toBeLessThan(0.1);
+    expect(strengths.at(-1)).toBe(1);
+    // It is still the same line, without a hole.
+    expect(drawn[0]!.from).toEqual(trail[0]);
+    expect(drawn.at(-1)!.to).toEqual(trail[2]);
+    drawn.slice(1).forEach((piece, i) => expect(piece.from).toEqual(drawn[i]!.to));
+    expect(drawn.some((piece) => piece.to[0] === 1 && piece.to[1] === 50)).toBe(true);
   });
 });
 
