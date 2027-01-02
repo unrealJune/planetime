@@ -1,4 +1,4 @@
-import type { Detail, Photo, SearchResults, ServerInfo, Sky } from '@/core/api';
+import type { Detail, Livery, Photo, SearchResults, ServerInfo, Sky } from '@/core/api';
 import type { Bounds } from '@/core/geo';
 import { traceparent } from '@/core/otlp';
 
@@ -124,11 +124,17 @@ export class Client {
     return (await send(url, await this.headers(), undefined, body)).status;
   };
 
-  sky(bounds: Bounds, signal?: AbortSignal) {
+  /** A server that remembers the sky also says all there is in a box, and not only what it has just heard. */
+  get remembers() {
+    return this.info.features.liveries !== undefined;
+  }
+
+  /** `known` is what the server remembers, at once. */
+  sky(bounds: Bounds, signal?: AbortSignal, known = false) {
     return this.get<Sky>(
-      'sky',
+      known ? 'sky_known' : 'sky',
       '/api/v1/aircraft',
-      `/api/v1/aircraft?bbox=${bounds.map((v) => v.toFixed(4)).join(',')}`,
+      `/api/v1/aircraft?bbox=${bounds.map((v) => v.toFixed(4)).join(',')}${known ? '&known=true' : ''}`,
       signal
     );
   }
@@ -142,11 +148,15 @@ export class Client {
     );
   }
 
-  photo(hex: string, signal?: AbortSignal) {
-    return this.get<Photo>(
-      'photo',
-      '/api/v1/aircraft/{hex}/photo',
-      `/api/v1/aircraft/${encodeURIComponent(hex)}/photo`,
+  photo = (hex: string, signal?: AbortSignal) => this.picture<Photo>('photo', hex, signal);
+  livery = (hex: string, signal?: AbortSignal) => this.picture<Livery>('livery', hex, signal);
+
+  /** Null when there is none. */
+  private picture<T>(of: 'photo' | 'livery', hex: string, signal?: AbortSignal) {
+    return this.get<T>(
+      of,
+      `/api/v1/aircraft/{hex}/${of}`,
+      `/api/v1/aircraft/${encodeURIComponent(hex)}/${of}`,
       signal
     ).catch((e) => {
       if (e instanceof HttpError && e.status === 404) return null;

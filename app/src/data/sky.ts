@@ -1,12 +1,12 @@
-import { useEffect, useRef, useState } from 'react';
+import { useEffect, useEffectEvent, useRef, useState } from 'react';
 import { AppState } from 'react-native';
 
-import type { Detail, Feed, Photo } from '@/core/api';
+import type { Detail, Feed, Livery, Photo } from '@/core/api';
 import { type Bounds, grow } from '@/core/geo';
 import { Glide } from '@/core/glide';
 
 import { SignedOut } from './auth';
-import { HttpError } from './client';
+import { type Client, HttpError } from './client';
 import { useClient, useSession } from './session';
 import { sinceLaunch } from './telemetry';
 
@@ -22,6 +22,8 @@ function learnClock(now: number, sentAt: number) {
 
 const RETRY_MS = 8000;
 const SETTLE_MS = 350;
+/** What the server remembers costs nobody anything, so that question doesn't wait for the map to come to rest. */
+const KNOWN_MS = 60;
 
 export type Trouble = 'offline' | null;
 
@@ -69,15 +71,44 @@ export function useSky(bounds: Bounds | null) {
   const [feed, setFeed] = useState<Feed | null>(null);
   const [trouble, setTrouble] = useState<Trouble>(null);
   const key = bounds?.map((v) => v.toFixed(2)).join();
+  /** The place that has had a real answer. */
+  const answered = useRef<string>(undefined);
+
+  // Somewhere new: first what is known of it, at once, and then what is true.
+  const showKnown = useEffectEvent(async (signal: AbortSignal) => {
+    const sentAt = Date.now();
+    const sky = await client.sky(grow(bounds!, 0.15), signal, true);
+    if (signal.aborted || answered.current === key) return;
+    learnClock(sky.now, sentAt);
+    glide.update(sky.aircraft, serverNow());
+  });
+  useEffect(() => {
+    if (!key || !client.remembers) return;
+    const abort = new AbortController();
+    // If it doesn't come, the real answer does.
+    const timer = setTimeout(() => showKnown(abort.signal).catch(() => {}), KNOWN_MS);
+    return () => {
+      clearTimeout(timer);
+      abort.abort();
+    };
+  }, [key, client]);
 
   useLoop(
     bounds &&
       (async (signal) => {
         const sentAt = Date.now();
         try {
-          const sky = await client.sky(grow(bounds, 0.15), signal);
+          const within = grow(bounds, 0.15);
+          const sky = await client.sky(within, signal);
+          answered.current = key;
           learnClock(sky.now, sentAt);
-          glide.update(sky.aircraft, serverNow());
+          const now = serverNow();
+          const complete = client.remembers && !sky.truncated && sky.feed.state !== 'down';
+          glide.update(
+            sky.aircraft,
+            now,
+            complete ? { within, askedAt: now - (Date.now() - sentAt) } : undefined
+          );
           if (sky.aircraft.length)
             sinceLaunch('sky.first_aircraft', { aircraft: sky.aircraft.length });
           setFeed(sky.feed);
@@ -130,26 +161,40 @@ export function useDetail(hex: string | null, glide: Glide) {
   return { detail: mine, lost: lost && hex != null };
 }
 
-/** Undefined while looking, null when there is none. */
-export function usePhoto(hex: string | null): {
-  photo: Photo | null | undefined;
+interface Picture<T> {
+  /** Undefined while looking, null when there is none. */
+  about: T | null | undefined;
+  /** What its image has to be asked for with. */
   headers: Record<string, string>;
-} {
+}
+
+function usePicture<T>(
+  hex: string | null,
+  on: boolean,
+  find: (client: Client, hex: string, signal: AbortSignal) => Promise<T | null>
+): Picture<T> {
   const client = useClient();
-  const [found, setFound] = useState<{
-    hex: string;
-    photo: Photo | null;
-    headers: Record<string, string>;
-  }>();
+  const [found, setFound] = useState<Picture<T> & { hex: string }>();
+  const look = useEffectEvent(find);
   useEffect(() => {
-    if (!hex || !client.info.features.photos) return;
+    if (!hex || !on) return;
     const abort = new AbortController();
-    Promise.all([client.photo(hex, abort.signal), client.headers()]).then(
-      ([photo, headers]) => !abort.signal.aborted && setFound({ hex, photo, headers }),
-      () => !abort.signal.aborted && setFound({ hex, photo: null, headers: {} })
+    Promise.all([look(client, hex, abort.signal), client.headers()]).then(
+      ([about, headers]) => !abort.signal.aborted && setFound({ hex, about, headers }),
+      () => !abort.signal.aborted && setFound({ hex, about: null, headers: {} })
     );
     return () => abort.abort();
-  }, [hex, client]);
-  if (!client.info.features.photos) return { photo: null, headers: {} };
-  return found?.hex === hex ? found : { photo: undefined, headers: {} };
+  }, [hex, on, client]);
+  if (!on) return { about: null, headers: {} };
+  return found?.hex === hex ? found : { about: undefined, headers: {} };
+}
+
+export function usePhoto(hex: string | null): Picture<Photo> {
+  const on = useClient().info.features.photos;
+  return usePicture(hex, on, (client, of, signal) => client.photo(of, signal));
+}
+
+export function useLivery(hex: string | null): Picture<Livery> {
+  const on = useClient().info.features.liveries ?? false;
+  return usePicture(hex, on, (client, of, signal) => client.livery(of, signal));
 }

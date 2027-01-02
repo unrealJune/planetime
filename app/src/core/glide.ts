@@ -8,7 +8,7 @@ import { type Bounds, type Position, project, turn, wrapLon } from './geo';
  * each aircraft flies on from its last fix along its track, and when a new fix lands, the gap
  * between where it was drawn and where it really is closes over a second or so, not in one jump.
  */
-const BLEND_MS = 1400;
+export const BLEND_MS = 1400;
 /** Past this age a straight-line guess is no longer worth showing as movement: it holds still. */
 export const COAST_MS = 45_000;
 /** Past this age it starts to fade, so old data looks old. */
@@ -16,6 +16,12 @@ const FADE_FROM_MS = 40_000;
 const FADE_FOR_MS = 50_000;
 /** Then it goes. */
 const DROP_MS = 100_000;
+/** How far off a correction may be and still be flown, in degrees. Further is a different place: go there at once. */
+const DRIFT = 0.15;
+/** A guess may be a long way off, and it is the same aircraft all the same. */
+const GUESS_DRIFT = 4;
+/** A guess looks like one. */
+const GUESS_FRESHNESS = 0.55;
 
 interface Flyer {
   fix: Aircraft;
@@ -24,18 +30,32 @@ interface Flyer {
   dLat: number;
   dTrack: number;
   fixedAt: number;
+  /** A complete answer no longer had it: it has landed or left. */
+  gone?: boolean;
 }
 
 export interface Drawn {
   aircraft: Aircraft;
   position: Position;
   track: number;
-  /** 1 fresh, falling to 0.25 as the fix gets old. */
+  /** 1 fresh, falling to a quarter of that as the fix gets old. An estimate begins lower. */
   freshness: number;
 }
 
 const contains = ([w, s, e, n]: Bounds, lon: number, lat: number) =>
   lat >= s && lat <= n && (w <= e ? lon >= w && lon <= e : lon >= w || lon <= e);
+
+/** When somebody last reported it. */
+const heardAt = (a: Aircraft) => a.estimatedSince ?? a.positionAt;
+
+/** Whether `next` says more about where the aircraft is than `old` does. */
+function better(next: Aircraft, old: Aircraft, now: number): boolean {
+  if (heardAt(next) !== heardAt(old)) return heardAt(next) > heardAt(old);
+  // The same report, flown on by the server: no better than flying on from it here, until that stops.
+  if (next.estimatedSince != null && old.estimatedSince == null)
+    return now - old.positionAt > COAST_MS;
+  return next.positionAt >= old.positionAt;
+}
 
 const ease = (t: number) => (t >= 1 ? 0 : (1 - t) ** 3);
 
@@ -49,21 +69,33 @@ export class Glide {
 
   /**
    * Takes new fixes. `now` is the server's clock, as everywhere in this class. Aircraft missing from
-   * the set stay: they may be outside the area asked for, and if they are gone they fade out.
+   * the set stay: they may be outside the area asked for, and if they are gone they fade out. Unless
+   * it is `all` there is in a box: then those missing from it aren't there any more.
    */
-  update(aircraft: readonly Aircraft[], now: number) {
+  update(aircraft: readonly Aircraft[], now: number, all?: { within: Bounds; askedAt: number }) {
+    if (all) {
+      const there = new Set(aircraft.map((a) => a.hex));
+      for (const [hex, flyer] of this.flyers) {
+        // What came in after the question was asked isn't missing from the answer.
+        if (there.has(hex) || flyer.fixedAt > all.askedAt) continue;
+        if (contains(all.within, ...this.at(flyer, now).position)) flyer.gone = true;
+      }
+    }
     for (const fix of aircraft) {
       const old = this.flyers.get(fix.hex);
       // An older fix than the one held (a slower request landing late) changes nothing.
-      if (old && fix.positionAt < old.fix.positionAt) continue;
+      if (old && !better(fix, old.fix, now)) {
+        old.gone = false;
+        continue;
+      }
       const was = old && this.at(old, now);
       const next: Flyer = { fix, dLon: 0, dLat: 0, dTrack: 0, fixedAt: now };
       if (was) {
         const is = this.at(next, now);
         const dLon = wrapLon(was.position[0] - is.position[0]);
         const dLat = was.position[1] - is.position[1];
-        // A gap too big to be drift is a different place, not a correction: go there at once.
-        if (Math.abs(dLon) < 0.15 && Math.abs(dLat) < 0.15) {
+        const drift = old.fix.estimatedSince != null ? GUESS_DRIFT : DRIFT;
+        if (Math.abs(dLon) < drift && Math.abs(dLat) < drift) {
           next.dLon = dLon;
           next.dLat = dLat;
         }
@@ -88,10 +120,11 @@ export class Glide {
     return flyer ? this.at(flyer, now) : null;
   }
 
-  /** Everything, or what was last seen `within` a box. */
+  /** Everything that is still there, or what was last seen of it `within` a box. */
   all(now: number, within?: Bounds | null): Drawn[] {
     const drawn: Drawn[] = [];
     for (const flyer of this.flyers.values()) {
+      if (flyer.gone) continue;
       if (!within || contains(within, flyer.fix.lon, flyer.fix.lat))
         drawn.push(this.at(flyer, now));
     }
@@ -113,7 +146,9 @@ export class Glide {
       aircraft: fix,
       position: [wrapLon(lon + dLon * left), lat + dLat * left],
       track: ((fix.track ?? 0) + dTrack * left + 360) % 360,
-      freshness: 1 - 0.75 * Math.max(0, Math.min(1, (age - FADE_FROM_MS) / FADE_FOR_MS)),
+      freshness:
+        (fix.estimatedSince != null ? GUESS_FRESHNESS : 1) *
+        (1 - 0.75 * Math.max(0, Math.min(1, (age - FADE_FROM_MS) / FADE_FOR_MS))),
     };
   }
 }

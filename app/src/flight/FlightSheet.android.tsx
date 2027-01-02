@@ -25,11 +25,11 @@ import { Linking, StyleSheet, useWindowDimensions, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import type { Aircraft, Airport, Detail } from '@/core/api';
-import { arrivalOf, emergencyOf, phaseOf, subtitleOf, titleOf } from '@/core/describe';
+import { emergencyOf, statusOf, subtitleOf, titleOf } from '@/core/describe';
 import { altitude, speed, track } from '@/core/units';
 import { useClient } from '@/data/session';
 import { useSettings } from '@/data/settings';
-import { serverNow, usePhoto } from '@/data/sky';
+import { serverNow, useLivery, usePhoto } from '@/data/sky';
 import { Segment, Segments } from '@/ui/Segments';
 import { symbols } from '@/ui/symbols';
 import { ThemedHost, useColors } from '@/ui/theme';
@@ -37,7 +37,7 @@ import { ThemedHost, useColors } from '@/ui/theme';
 import { StandardSheet } from '../../modules/planetime-sheet';
 import { Logo } from './Logo';
 import type { FlightSheetProps } from './props';
-import { factsOf, type Leg, legsOf, routeNoteOf } from './rows';
+import { factsOf, type Leg, legsOf, liveryWords, routeNoteOf } from './rows';
 
 // Drag handle, heading, route and figures: what the small size shows, above the navigation bar.
 const SMALL_WITH_ROUTE = 314;
@@ -191,9 +191,7 @@ function Content({
         color={colors.onSurfaceVariant}
         modifiers={[fillMaxWidth()]}
       >
-        {lost
-          ? 'Out of range. This is where it was last seen.'
-          : [phaseOf(a, detail), arrivalOf(detail, serverNow())].filter(Boolean).join(' · ')}
+        {statusOf(a, detail, lost, serverNow())}
       </Text>
 
       {legs.length > 0 ? (
@@ -342,14 +340,15 @@ function Airframe({ aircraft, detail }: { aircraft: Aircraft; detail: Detail | n
   const client = useClient();
   const colors = useColors();
   const window = useWindowDimensions();
-  const { photo, headers } = usePhoto(aircraft.hex);
+  const { about: photo, headers } = usePhoto(aircraft.hex);
+  const { about: livery, headers: liveryHeaders } = useLivery(aircraft.hex);
   const airframe = detail?.airframe;
   const registration = airframe?.registration ?? aircraft.registration;
   const name =
     airframe?.name ?? [airframe?.manufacturer, airframe?.model].filter(Boolean).join(' ');
-  if (!name && !registration && !photo) return null;
+  if (!name && !registration && !photo && !livery) return null;
+  const words = livery && liveryWords(livery);
   const width = Math.min(window.width, 640) - 32;
-  const source = photo?.sourceUrl;
   return (
     <Column verticalArrangement={{ spacedBy: 12 }} modifiers={[fillMaxWidth()]}>
       <Row verticalAlignment="bottom" modifiers={[fillMaxWidth(), padding(4, 8, 4, 0)]}>
@@ -362,6 +361,33 @@ function Airframe({ aircraft, detail }: { aircraft: Aircraft; detail: Detail | n
           </Text>
         ) : null}
       </Row>
+      {livery && words ? (
+        <RNHostView matchContents>
+          <View style={[styles.livery, { width, backgroundColor: colors.surfaceContainerHigh }]}>
+            <Image
+              source={{ uri: client.url(livery.imageUrl), headers: liveryHeaders }}
+              style={{ aspectRatio: livery.width / livery.height }}
+              contentFit="contain"
+              transition={250}
+              accessibilityLabel={`${words.name ?? 'The aircraft'}, drawn from the side`}
+            />
+          </View>
+        </RNHostView>
+      ) : null}
+      {livery && words ? (
+        <Column>
+          {words.name ? (
+            <Text
+              style={{ typography: 'titleSmall' }}
+              color={colors.onSurface}
+              modifiers={[padding(4, 0, 4, 0)]}
+            >
+              {words.name}
+            </Text>
+          ) : null}
+          <Credit text={words.credit} url={livery.sourceUrl} />
+        </Column>
+      ) : null}
       {photo ? (
         <RNHostView matchContents>
           <Image
@@ -378,22 +404,35 @@ function Airframe({ aircraft, detail }: { aircraft: Aircraft; detail: Detail | n
         </RNHostView>
       ) : null}
       {photo ? (
-        <Row
-          verticalAlignment="center"
-          horizontalArrangement={{ spacedBy: 4 }}
-          modifiers={[
-            ...(source ? [clickable(() => void Linking.openURL(source))] : []),
-            padding(4, 4, 4, 4),
-          ]}
-        >
-          <Text style={{ typography: 'bodySmall' }} color={colors.onSurfaceVariant}>
-            {[`© ${photo.author ?? 'Unknown'}`, photo.license].filter(Boolean).join(' · ')}
-          </Text>
-          {source ? <Icon source={symbols.open} size={14} tint={colors.onSurfaceVariant} /> : null}
-        </Row>
+        <Credit
+          text={[`© ${photo.author ?? 'Unknown'}`, photo.license].filter(Boolean).join(' · ')}
+          url={photo.sourceUrl}
+        />
       ) : null}
     </Column>
   );
 }
 
-const styles = StyleSheet.create({ fill: { flex: 1 } });
+function Credit({ text, url }: { text: string; url: string | null }) {
+  const colors = useColors();
+  return (
+    <Row
+      verticalAlignment="center"
+      horizontalArrangement={{ spacedBy: 4 }}
+      modifiers={[
+        ...(url ? [clickable(() => void Linking.openURL(url))] : []),
+        padding(4, 4, 4, 4),
+      ]}
+    >
+      <Text style={{ typography: 'bodySmall' }} color={colors.onSurfaceVariant}>
+        {text}
+      </Text>
+      {url ? <Icon source={symbols.open} size={14} tint={colors.onSurfaceVariant} /> : null}
+    </Row>
+  );
+}
+
+const styles = StyleSheet.create({
+  fill: { flex: 1 },
+  livery: { borderRadius: 28, paddingHorizontal: 16, paddingVertical: 20 },
+});

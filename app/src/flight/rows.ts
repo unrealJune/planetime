@@ -1,4 +1,4 @@
-import type { Aircraft, Detail } from '@/core/api';
+import type { Aircraft, Detail, Livery } from '@/core/api';
 import { timeOf } from '@/core/describe';
 import { distance, type Units, verticalRate } from '@/core/units';
 
@@ -44,6 +44,12 @@ export function legsOf(d: Detail | null): Leg[] {
     return time ? [{ title, ...time }] : [];
   });
 }
+
+/** What a livery is called, and the credit that it is shown under. */
+export const liveryWords = ({ name, special, credit }: Livery) => ({
+  name: name ?? (special ? 'Special livery' : null),
+  credit: `Aircraft image: ${credit}`,
+});
 
 /** Where the route came from, when it is more guess than fact. */
 export function routeNoteOf(d: Detail | null): string | null {

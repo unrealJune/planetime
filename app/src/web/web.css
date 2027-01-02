@@ -568,6 +568,26 @@ span.logo {
   object-fit: cover;
   background: var(--accent-wash);
 }
+.livery {
+  padding: 20px 16px;
+  border-radius: 12px;
+  background: var(--accent-wash);
+}
+.livery img {
+  display: block;
+  width: 100%;
+}
+.livery-name {
+  margin-top: 8px !important;
+  font-weight: 600;
+  color: var(--strong);
+}
+.livery-name + .photo-credit {
+  margin-top: 2px;
+}
+.photo-credit + .photo {
+  margin-top: 16px;
+}
 .photo-credit {
   display: inline-flex;
   align-items: center;
