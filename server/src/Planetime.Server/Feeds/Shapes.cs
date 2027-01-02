@@ -22,4 +22,7 @@ public static class Shapes
             _ => "unknown",
         };
     }
+
+    /// <summary>A finer one for some types. Null where the shape is all there is, and for a vehicle that gives an aircraft's type.</summary>
+    public static string? OutlineOf(string shape, AircraftType? type) => type?.Shape == shape ? type.Outline : null;
 }

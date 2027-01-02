@@ -1,4 +1,5 @@
 using System.Text;
+using System.Text.Json;
 using Planetime.Server.Feeds;
 using Planetime.Server.Reference;
 
@@ -203,7 +204,7 @@ public sealed class ReadsbTests
         Assert.Equal(3, aircraft.Count);
         Assert.Equal(new Aircraft
         {
-            Hex = "a52911", Callsign = "RPA4540", Registration = "N431YX", TypeCode = "E75L", Shape = "regional", Lat = 39.10425, Lon = -85.01239,
+            Hex = "a52911", Callsign = "RPA4540", Registration = "N431YX", TypeCode = "E75L", Shape = "regional", Outline = "smalljet", Lat = 39.10425, Lon = -85.01239,
             Track = 339.9, Altitude = 26000, Speed = 334, VerticalRate = 0, PositionAt = 1_798_828_817_532,
         }, aircraft[0]);
         Assert.Equal((true, (int?)null, (double?)null), (aircraft[1].OnGround, aircraft[1].Altitude, aircraft[1].Track));
@@ -236,4 +237,25 @@ public sealed class ReadsbTests
     [InlineData(null, null, "unknown")]
     public void Every_aircraft_gets_a_silhouette(string? category, string? type, string shape) =>
         Assert.Equal(shape, Shapes.Of(category, new AircraftTypes().Find(type)));
+
+    [Theory]
+    [InlineData("A3", "B789", "b787")]
+    [InlineData("A3", "B738", null)]
+    [InlineData("A3", "CRJ9", "crj")]
+    [InlineData("A3", "DH8D", "dash8")]
+    [InlineData("A3", null, null)]
+    [InlineData("C2", "B789", null)]
+    public void Some_types_have_an_outline_of_their_own(string category, string? code, string? outline)
+    {
+        var type = new AircraftTypes().Find(code);
+        Assert.Equal(outline, Shapes.OutlineOf(Shapes.Of(category, type), type));
+    }
+
+    [Fact]
+    public void There_is_a_drawing_of_every_silhouette()
+    {
+        using var sprites = JsonDocument.Parse(File.ReadAllText(Path.Combine(AppContext.BaseDirectory, "Assets/map/sprites/planetime.json")));
+        Assert.All(new AircraftTypes().All.SelectMany(type => new[] { type.Shape, type.Outline }).OfType<string>().Distinct(),
+            name => Assert.True(sprites.RootElement.TryGetProperty($"plane-{name}", out _), name));
+    }
 }

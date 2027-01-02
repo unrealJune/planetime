@@ -63,13 +63,15 @@ public sealed class ReplaySky
         var (lat, lon) = (Between(from[0]!.Value, to[0]!.Value, part), Between(from[1]!.Value, to[1]!.Value, part));
         var onGround = from[2] is null;
         var type = _types.Find(actor.T);
+        var shape = Shapes.Of(actor.Category, type);
         return new Aircraft
         {
             Hex = actor.Hex,
             Callsign = string.IsNullOrEmpty(actor.Flight) ? null : actor.Flight,
             Registration = actor.R,
             TypeCode = actor.T,
-            Shape = Shapes.Of(actor.Category, type),
+            Shape = shape,
+            Outline = Shapes.OutlineOf(shape, type),
             Lat = Math.Round(lat, 5),
             Lon = Math.Round(lon, 5),
             Track = Math.Round(Heading(actor.Points, next, part), 1),

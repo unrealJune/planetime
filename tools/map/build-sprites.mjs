@@ -6,7 +6,7 @@ import sharp from 'sharp';
 import { shapes } from './shapes.mjs';
 
 const OUT = path.resolve(import.meta.dirname, '../../server/src/Planetime.Server/Assets/map/sprites');
-const SIZE = 30; // aircraft, in map pixels
+const SIZE = 38; // the largest aircraft, in map pixels
 const PAD = 4; // room for the halo
 const RADIUS = 8, CUTOFF = 0.25; // the constants MapLibre decodes SDF icons with
 const OVER = 8;
@@ -52,7 +52,7 @@ async function sdf(svgBody, ratio) {
 
 /** The same aircraft for the apps, which draw them themselves: one column of squares, a byte for each pixel. */
 async function atlas() {
-  const CELL = 64, REACH = 4, perPixel = (SIZE + PAD * 2) / CELL, names = Object.keys(shapes);
+  const CELL = 72, REACH = 4, perPixel = (SIZE + PAD * 2) / CELL, names = Object.keys(shapes);
   const cells = [];
   for (const name of names)
     cells.push(Buffer.from((await distances(shapes[name], CELL)).map((d) => byte(127.5 - (127.5 * d * perPixel) / REACH))));
@@ -71,7 +71,7 @@ constexpr char BASE64[] =
 ${text};
 } // namespace planetime::atlas
 `);
-  fs.writeFileSync(path.join(to, 'shapes.json'), JSON.stringify(names) + '\n');
+  fs.writeFileSync(path.join(to, 'shapes.json'), JSON.stringify(names, null, 2) + '\n');
   console.log(`atlas: ${names.length} aircraft, ${CELL}×${CELL * names.length}`);
 }
 
@@ -122,11 +122,12 @@ fs.mkdirSync(OUT, { recursive: true });
 for (const r of [1, 2, 3]) await sheet(r);
 await atlas();
 
-// A contact sheet to look at while drawing: `node build-sprites.mjs --preview out.png`.
+// A contact sheet to look at while drawing, large and as on a map: `node build-sprites.mjs --preview out.png`.
 const at = process.argv.indexOf('--preview');
 if (at > 0) {
-  const cell = 150, names = Object.keys(shapes);
-  const svg = `<svg xmlns="http://www.w3.org/2000/svg" width="${cell * 6}" height="${cell * 2}"><rect width="100%" height="100%" fill="#243648"/>${names.map((k, i) =>
-    `<svg x="${(i % 6) * cell + 15}" y="${Math.floor(i / 6) * cell + 15}" width="120" height="120" viewBox="0 0 64 64">${shapes[k]}</svg>`).join('')}</svg>`;
+  const [cell, across] = [150, 8], names = Object.keys(shapes), rows = Math.ceil(names.length / across);
+  const all = (size, step, top) => names.map((k, i) => `<svg x="${(i % across) * step + 15}" y="${top + Math.floor(i / across) * step + 8}" width="${size}" height="${size}" viewBox="0 0 64 64">${shapes[k]}</svg>`).join('');
+  const label = names.map((k, i) => `<text x="${(i % across) * cell + 70}" y="${Math.floor(i / across) * cell + 144}" font-size="13" font-family="sans-serif" fill="#9fb4c2" text-anchor="middle">${k}</text>`).join('');
+  const svg = `<svg xmlns="http://www.w3.org/2000/svg" width="${cell * across}" height="${rows * cell + rows * 60 + 20}"><rect width="100%" height="100%" fill="#243648"/>${all(124, cell, 0)}${label}${all(SIZE, 60, rows * cell + 10)}<g transform="translate(560 0)">${all(SIZE * 0.62, 44, rows * cell + 20)}</g></svg>`;
   await sharp(Buffer.from(svg)).png().toFile(process.argv[at + 1]);
 }

@@ -19,6 +19,8 @@ export interface Aircraft {
   registration: string | null;
   typeCode: string | null;
   shape: Shape;
+  /** A closer silhouette for some types. It may be newer than the app. */
+  outline?: string | null;
   lat: number;
   lon: number;
   track: number | null;

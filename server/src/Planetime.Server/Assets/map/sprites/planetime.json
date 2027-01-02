@@ -2,94 +2,214 @@
  "plane-jet": {
   "x": 0,
   "y": 0,
-  "width": 38,
-  "height": 38,
+  "width": 46,
+  "height": 46,
+  "pixelRatio": 1,
+  "sdf": true
+ },
+ "plane-smalljet": {
+  "x": 47,
+  "y": 0,
+  "width": 46,
+  "height": 46,
   "pixelRatio": 1,
   "sdf": true
  },
  "plane-heavy": {
-  "x": 39,
+  "x": 94,
   "y": 0,
-  "width": 38,
-  "height": 38,
+  "width": 46,
+  "height": 46,
+  "pixelRatio": 1,
+  "sdf": true
+ },
+ "plane-b787": {
+  "x": 141,
+  "y": 0,
+  "width": 46,
+  "height": 46,
+  "pixelRatio": 1,
+  "sdf": true
+ },
+ "plane-b777": {
+  "x": 188,
+  "y": 0,
+  "width": 46,
+  "height": 46,
+  "pixelRatio": 1,
+  "sdf": true
+ },
+ "plane-b747": {
+  "x": 0,
+  "y": 47,
+  "width": 46,
+  "height": 46,
+  "pixelRatio": 1,
+  "sdf": true
+ },
+ "plane-a380": {
+  "x": 47,
+  "y": 47,
+  "width": 46,
+  "height": 46,
+  "pixelRatio": 1,
+  "sdf": true
+ },
+ "plane-a340": {
+  "x": 94,
+  "y": 47,
+  "width": 46,
+  "height": 46,
+  "pixelRatio": 1,
+  "sdf": true
+ },
+ "plane-trijet": {
+  "x": 141,
+  "y": 47,
+  "width": 46,
+  "height": 46,
+  "pixelRatio": 1,
+  "sdf": true
+ },
+ "plane-md80": {
+  "x": 188,
+  "y": 47,
+  "width": 46,
+  "height": 46,
+  "pixelRatio": 1,
+  "sdf": true
+ },
+ "plane-crj": {
+  "x": 0,
+  "y": 94,
+  "width": 46,
+  "height": 46,
   "pixelRatio": 1,
   "sdf": true
  },
  "plane-regional": {
-  "x": 78,
-  "y": 0,
-  "width": 38,
-  "height": 38,
+  "x": 47,
+  "y": 94,
+  "width": 46,
+  "height": 46,
+  "pixelRatio": 1,
+  "sdf": true
+ },
+ "plane-bizjet": {
+  "x": 94,
+  "y": 94,
+  "width": 46,
+  "height": 46,
   "pixelRatio": 1,
   "sdf": true
  },
  "plane-turboprop": {
-  "x": 117,
-  "y": 0,
-  "width": 38,
-  "height": 38,
+  "x": 141,
+  "y": 94,
+  "width": 46,
+  "height": 46,
+  "pixelRatio": 1,
+  "sdf": true
+ },
+ "plane-dash8": {
+  "x": 188,
+  "y": 94,
+  "width": 46,
+  "height": 46,
+  "pixelRatio": 1,
+  "sdf": true
+ },
+ "plane-quadprop": {
+  "x": 0,
+  "y": 141,
+  "width": 46,
+  "height": 46,
+  "pixelRatio": 1,
+  "sdf": true
+ },
+ "plane-twin": {
+  "x": 47,
+  "y": 141,
+  "width": 46,
+  "height": 46,
   "pixelRatio": 1,
   "sdf": true
  },
  "plane-light": {
-  "x": 156,
-  "y": 0,
-  "width": 38,
-  "height": 38,
+  "x": 94,
+  "y": 141,
+  "width": 46,
+  "height": 46,
+  "pixelRatio": 1,
+  "sdf": true
+ },
+ "plane-airlifter": {
+  "x": 141,
+  "y": 141,
+  "width": 46,
+  "height": 46,
+  "pixelRatio": 1,
+  "sdf": true
+ },
+ "plane-fighter": {
+  "x": 188,
+  "y": 141,
+  "width": 46,
+  "height": 46,
   "pixelRatio": 1,
   "sdf": true
  },
  "plane-helicopter": {
-  "x": 195,
-  "y": 0,
-  "width": 38,
-  "height": 38,
+  "x": 0,
+  "y": 188,
+  "width": 46,
+  "height": 46,
   "pixelRatio": 1,
   "sdf": true
  },
  "plane-glider": {
-  "x": 0,
-  "y": 39,
-  "width": 38,
-  "height": 38,
+  "x": 47,
+  "y": 188,
+  "width": 46,
+  "height": 46,
   "pixelRatio": 1,
   "sdf": true
  },
  "plane-balloon": {
-  "x": 39,
-  "y": 39,
-  "width": 38,
-  "height": 38,
+  "x": 94,
+  "y": 188,
+  "width": 46,
+  "height": 46,
   "pixelRatio": 1,
   "sdf": true
  },
  "plane-drone": {
-  "x": 78,
-  "y": 39,
-  "width": 38,
-  "height": 38,
+  "x": 141,
+  "y": 188,
+  "width": 46,
+  "height": 46,
   "pixelRatio": 1,
   "sdf": true
  },
  "plane-vehicle": {
-  "x": 117,
-  "y": 39,
-  "width": 38,
-  "height": 38,
+  "x": 188,
+  "y": 188,
+  "width": 46,
+  "height": 46,
   "pixelRatio": 1,
   "sdf": true
  },
  "plane-unknown": {
-  "x": 156,
-  "y": 39,
-  "width": 38,
-  "height": 38,
+  "x": 0,
+  "y": 235,
+  "width": 46,
+  "height": 46,
   "pixelRatio": 1,
   "sdf": true
  },
  "pill-dark": {
-  "x": 195,
-  "y": 39,
+  "x": 47,
+  "y": 235,
   "width": 26,
   "height": 24,
   "pixelRatio": 1,
@@ -113,8 +233,8 @@
   ]
  },
  "pill-light": {
-  "x": 222,
-  "y": 39,
+  "x": 74,
+  "y": 235,
   "width": 26,
   "height": 24,
   "pixelRatio": 1,
@@ -138,71 +258,71 @@
   ]
  },
  "airport-dark": {
-  "x": 0,
-  "y": 78,
+  "x": 101,
+  "y": 235,
   "width": 12,
   "height": 12,
   "pixelRatio": 1
  },
  "airport-light": {
-  "x": 13,
-  "y": 78,
+  "x": 114,
+  "y": 235,
   "width": 12,
   "height": 12,
   "pixelRatio": 1
  },
  "interstate-1": {
-  "x": 26,
-  "y": 78,
+  "x": 127,
+  "y": 235,
   "width": 18,
   "height": 18,
   "pixelRatio": 1
  },
  "highway-1": {
-  "x": 45,
-  "y": 78,
+  "x": 146,
+  "y": 235,
   "width": 18,
   "height": 18,
   "pixelRatio": 1
  },
  "interstate-2": {
-  "x": 64,
-  "y": 78,
+  "x": 165,
+  "y": 235,
   "width": 22,
   "height": 18,
   "pixelRatio": 1
  },
  "highway-2": {
-  "x": 87,
-  "y": 78,
+  "x": 188,
+  "y": 235,
   "width": 22,
   "height": 18,
   "pixelRatio": 1
  },
  "interstate-3": {
-  "x": 110,
-  "y": 78,
+  "x": 211,
+  "y": 235,
   "width": 26,
   "height": 18,
   "pixelRatio": 1
  },
  "highway-3": {
-  "x": 137,
-  "y": 78,
+  "x": 0,
+  "y": 282,
   "width": 26,
   "height": 18,
   "pixelRatio": 1
  },
  "interstate-4": {
-  "x": 164,
-  "y": 78,
+  "x": 27,
+  "y": 282,
   "width": 30,
   "height": 18,
   "pixelRatio": 1
  },
  "highway-4": {
-  "x": 195,
-  "y": 78,
+  "x": 58,
+  "y": 282,
   "width": 30,
   "height": 18,
   "pixelRatio": 1

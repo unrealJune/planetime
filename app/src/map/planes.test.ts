@@ -9,6 +9,8 @@ jest.mock('@/data/settings', () => ({ useSettings: () => ({}) }));
 import { colorAt, type MapPalette } from './palette';
 // eslint-disable-next-line import/first
 import { pack } from './planes';
+// eslint-disable-next-line import/first
+import { SHAPES } from '../../modules/planetime-planes';
 
 const NOW = 1_800_000_000_000;
 const plane = (over: Partial<Aircraft>): Aircraft => ({
@@ -49,9 +51,20 @@ test('an aircraft is a row of numbers', () => {
     0,
     0x112233,
     1,
-    1,
+    SHAPES.indexOf('heavy'),
     35_000,
   ]);
+});
+
+test('an outline of its own wins, and one that the app does not know yet is the kind it belongs to', () => {
+  const drawnAs = (over: Partial<Aircraft>) => {
+    const glide = new Glide();
+    glide.update([plane(over)], NOW);
+    return SHAPES[pack(glide, () => 0, never).rows[11]!];
+  };
+  expect(drawnAs({ outline: 'b787' })).toBe('b787');
+  expect(drawnAs({ outline: null })).toBe('heavy');
+  expect(drawnAs({ outline: 'from next year' })).toBe('heavy');
 });
 
 test('a correction is handed over, so that the layer can fly it', () => {

@@ -25,11 +25,11 @@ interface Look {
 
 /** How large an aircraft is at which zoom, and how far its halo reaches. */
 export const PLANE_SIZES: [zoom: number, size: number][] = [
-  [3, 0.3],
-  [5, 0.42],
-  [7, 0.62],
-  [9, 0.75],
-  [13, 1],
+  [3, 0.32],
+  [5, 0.46],
+  [7, 0.7],
+  [9, 0.9],
+  [13, 1.25],
 ];
 export const PLANE_HALO = 1.25;
 /** From here on there is room for call signs. */
