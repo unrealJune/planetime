@@ -160,6 +160,7 @@ public sealed class OpenSkyTests
 
     [Theory]
     [InlineData("""{"icao24":"3c4b26","callsign":"DLH1 ","path":[[100,50,2,null,null,false],[100,50,2,1,1,false],[90,50,2,1,1,false],[200,null,2,1,1,false],[300,91,2,1,1,false],[400,50,3,10363,321,false],[9999,50,3,1,1,false]]}""", 2)]
+    [InlineData("""{"icao24":"3c4b26","callsign":"DLH1","path":[[100,50,1,9000,90,false],[200,50,2,0,90,true],[300,50,2.1,0,90,true],[400,50,3,10363,90,false]]}""", 2)]
     [InlineData("""{"icao24":"3c4b26","callsign":null,"path":[[100,50,2,null,null,false,"more"]]}""", 1)]
     [InlineData("""{"icao24":"3c4b26","callsign":"DLH2","path":[[100,50,2,1,1,false]]}""", 0)]
     [InlineData("""{"icao24":"3c4b27","callsign":"DLH1","path":[[100,50,2,1,1,false]]}""", 0)]
