@@ -26,7 +26,10 @@ feed. It works in Development only.
 
 - Whoever looks goes first. A place on the map, or an aircraft that somebody opens, is asked about before the answer
   when it is due.
-- Nothing is asked unless somebody is looking at the map.
+- What is left keeps the busy parts of the world in memory (`Feeds/World.cs`), around the clock: one request every 1.5 s,
+  and each place every 2 minutes at most where people have looked in the last 10, else every 5. It stops for 5 minutes
+  when a source refuses or fails. It is off in the simulated sky and with any source that has a daily limit, and leaves the
+  area of the SWIM service to that.
 - Aircraft that nobody has reported for a minute are shown where they should be by now (`Feeds/Estimates.cs`), for half an
   hour at most. Who isn't where they should be, when that place is asked about, is gone.
 - A viewport becomes a circle of 50, 100, 175 or 250 nm on a coarse grid, so neighbors share one. A
@@ -43,6 +46,8 @@ feed. It works in Development only.
   spend from the same allowance.
 - When a source fails, estimates go on from the last good sky, which is served with its age. Tries get rarer: 5 s up to 5
   minutes.
+- How busy each place was and who was flying there is in `DATA_DIR/world.json.gz`, so that a restart doesn't begin with
+  nothing. It doesn't say where anybody looked.
 
 ## Configuration
 
@@ -63,6 +68,9 @@ Any setting works in `appsettings.json` or as an environment variable with `__` 
 | `DATA_DIR` | `/data` | |
 | `Swim:Url` | | The service in [swim/](../swim/README.md), for positions, plans and times over the United States |
 | `Swim:Only` | `true` | Ask nobody else for positions and routes. With `false`, the sources above show the rest of the world, and stand in when it fails |
+| `Feeds:World:Enabled` | `true` | Keep the busy parts of the world in memory |
+| `Feeds:World:IntervalMs` | `1500` | At least this long between two requests for that |
+| `Feeds:World:MinutesAfterLook` | `0` | Stop this long after somebody last looked. 0 goes on when nobody does |
 | `Map:TilesUrl`, `Map:MaxZoom`, `Map:Attribution` | OpenFreeMap, `14` | Any tiles in the OpenMapTiles schema |
 | `Photos:Enabled`, `Photos:CacheMegabytes` | `true`, `500` | |
 | `Logos:UrlTemplate` | kiwi.com | With `{iata}` or `{icao}`; empty turns logos off |

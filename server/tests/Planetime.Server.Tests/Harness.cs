@@ -271,6 +271,8 @@ public sealed class TestApp : IDisposable
             ["DATA_DIR"] = DataDir,
             ["Auth:Mode"] = oidc ? "Oidc" : "None",
             ["Feeds:Sources:0:MinIntervalMs"] = "0",
+            // Tests count requests, and this makes some of its own.
+            ["Feeds:World:Enabled"] = "false",
         };
         if (oidc)
         {

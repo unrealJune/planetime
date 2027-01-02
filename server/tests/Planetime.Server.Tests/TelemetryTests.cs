@@ -394,6 +394,31 @@ public sealed class TelemetryTests : IAsyncLifetime
     }
 
     [Fact]
+    public async Task What_the_server_asks_for_by_itself_is_counted_and_leaves_no_spans()
+    {
+        await using var sources = await LocalServer.StartAsync();
+        var recorded = new Recorded();
+        using var app = new TestApp(fakeNet: false, services: recorded.AddTo, settings: On(
+            ("Feeds:Sources:0:BaseUrl", sources.Url + "/sky"), ("Feeds:Sources:0:MinIntervalMs", "1"), ("Feeds:World:Enabled", "true"), ("Feeds:World:IntervalMs", "1"),
+            ("Logging:LogLevel:Default", "Trace"), ("Logging:LogLevel:Microsoft", "Trace"), ("Logging:LogLevel:System", "Trace")));
+        sources.Answer = _ =>
+        {
+            app.Clock.Pass(0.1);
+            return sources.Received.Count < 20 ? Results.Text($$"""{"ac":[{{Sky.Delta2824}}],"now":{{app.Clock.Ms}}}""", "application/json") : Results.Text("<nonsense DAL2824>");
+        };
+        app.Client();
+        await UntilAsync(() => app.Logs.Text.Contains("could not be read", StringComparison.Ordinal));
+        Recorded.Flush(app);
+        var lines = recorded.Everything().ToList();
+        Assert.Equal(20, sources.Received.Count);
+        Assert.Empty(recorded.Spans);
+        Assert.Contains("planetime.kind=area", lines);
+        Assert.Contains("planetime.outcome=failed", lines);
+        Assert.Contains(recorded.Logs, log => log.FormattedMessage?.StartsWith("adsb.fi could not be read: JsonException.", StringComparison.Ordinal) == true);
+        foreach (var secret in new[] { "a44cfd", "2824", "N3764D", "39.2", "-84.6", "/v3/", "/lat/", "127.0.0.1" }) Assert.DoesNotContain(lines, line => line.Contains(secret, StringComparison.OrdinalIgnoreCase));
+    }
+
+    [Fact]
     public async Task Files_health_checks_and_the_relay_leave_no_spans()
     {
         var recorded = new Recorded();

@@ -22,8 +22,14 @@ Needs no key and sets no daily limit. [Its terms](https://github.com/adsbfi/open
 What somebody looks at is asked for every 5 s, and everyone looking at the same sky shares one request. Phones glide each
 aircraft along its track between updates.
 
-Where nobody has asked for a while, and for half an hour at most, the server works out where each aircraft should be. Whoever
-looks there gets what is true as soon as it is here.
+The turns that nobody needs keep the rest of the world in memory, so that a map moved to Japan isn't empty. That goes on all
+the time, at one request every 1.5 s. Places people have looked at lately are asked about every 2 minutes at most and all
+others every 5, oceans never, and any trouble stops it for 5 minutes. There are about 700 places with airports, so a round
+takes longer than that: the busiest come up every 6 to 7 minutes, and quiet ones a few times in two hours. In between, and
+for half an hour at most, the server works out where each aircraft should be.
+
+Everything behind one address shares the one request a second. While a server runs, another program there that asks adsb.fi
+as well gets both of them refused.
 
 ## Routes
 

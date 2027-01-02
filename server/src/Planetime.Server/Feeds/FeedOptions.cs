@@ -23,6 +23,20 @@ public sealed record FeedsOptions
 
     /// <summary>The part of each day's allowance that polling leaves for searches.</summary>
     public int ReservePercent { get; init; } = 5;
+
+    public WorldOptions World { get; init; } = new();
+}
+
+/// <summary>The <c>Feeds:World</c> section: keeping the busy parts of the world in memory.</summary>
+public sealed record WorldOptions
+{
+    public bool Enabled { get; init; } = true;
+
+    /// <summary>At least this long between two of its requests.</summary>
+    public int IntervalMs { get; init; } = 1500;
+
+    /// <summary>It stops this long after somebody last looked. 0 goes on when nobody does.</summary>
+    public int MinutesAfterLook { get; init; }
 }
 
 /// <summary>One source of live positions that answers in readsb's JSON.</summary>
