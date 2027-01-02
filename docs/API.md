@@ -191,6 +191,11 @@ source is asked again after 30 s at the earliest, however often an app comes bac
     "country": "United States"
   },
   "trail": [[-84.5123, 39.1021, 3200, 1798828600000]],
+  "usual": {
+    "flights": 14,
+    "before": [[-81.309, 28.4294], [-82.1, 31.02], [-84.5123, 39.1021]],
+    "ahead": [[-84.6012, 39.2234], [-84.6678, 39.0488]]
+  },
   "progress": {
     "fraction": 0.97,
     "flownNm": 658,
@@ -206,10 +211,19 @@ source is asked again after 30 s at the earliest, however often an app comes bac
 - `routeConfidence`: `likely` (the aircraft is where that leg would put it) · `unconfirmed` · `filed`
   (from the plan). The app marks an unconfirmed route as such.
 - `trail`: `[lon, lat, altitude|null, at]`, oldest first. With the SWIM service it starts where that first saw the
-  flight. Otherwise it is what this server has seen, also before a restart and before an ocean, and with OpenSky switched on
-  what that saw since takeoff. While OpenSky is being asked, `refreshAfterMs` is 1500 at most. Two points that are more
+  flight. Otherwise it is what this server has seen, also before a restart and before an ocean. With OpenSky switched on it
+  is also what that saw since takeoff, unless `usual` says how flights get there. While OpenSky is being asked, `refreshAfterMs` is 1500 at most. Two points that are more
   than 20 minutes and 60 nautical miles apart have a part between them that nobody saw.
-- `progress` is null without a route. It is great-circle arithmetic, not a filed time.
+- `usual`: how flights between these two airports get there, from those that this server has seen. Lines of at most 60
+  `[lon, lat]`, with longitudes in -180 to 180, so a line can jump over the date line. They are not what this flight has
+  done or has filed, and an app says so.
+  - `flights`: how many took this way.
+  - `before`: from the origin to the first point of `trail`. Empty when the trail begins at the airport, and when it begins
+    where nobody usually flies.
+  - `ahead`: from the aircraft to the destination. Empty for the last miles, and when the aircraft is on no usual way.
+  - Null without a route, on the ground, when fewer than 2 flights were seen on a way, and when both lines would be empty.
+- `progress` is null without a route. Distances and the time are along the usual way where there is one, else along the
+  great circle. None of it is a filed time.
 - `plan` comes from the SWIM service. It is null without one, and when nobody has filed a plan under that callsign.
   When it is there, its origin and destination win over the free route and `routeConfidence` is `filed`. `status` is
   `Scheduled`, `En route`, `Landed`, `Canceled` or null. Any of the times may be null:

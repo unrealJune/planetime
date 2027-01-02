@@ -74,7 +74,15 @@ public sealed class AircraftStore(TimeProvider clock, Estimates estimates)
     private readonly Lock _gate = new();
     private readonly Dictionary<string, Entry> _known = [];
     private readonly Dictionary<string, Entry> _away = [];
+    /// <summary>Flights that are over and that nobody has taken yet.</summary>
+    private readonly List<(string Callsign, TrailPoint[] Trail)> _finished = [];
+    private const int MostFinished = 5_000;
+    /// <summary>Whoever was low and has been silent for this long has landed.</summary>
+    private static readonly long Landed = (long)TimeSpan.FromMinutes(15).TotalMilliseconds;
     private long _prunedAt;
+
+    /// <summary>Whether somebody comes for the flights that are over.</summary>
+    public bool KeepFinished { get; set; }
 
     public int Count { get { lock (_gate) return _known.Count; } }
 
@@ -98,9 +106,46 @@ public sealed class AircraftStore(TimeProvider clock, Estimates estimates)
                     }
                     _known[aircraft.Hex] = entry;
                 }
+                if (entry.IsOver(aircraft)) Finish(entry);
                 entry.Update(aircraft, reportedAt, source);
             }
             if (reportedAt - _prunedAt > 60_000) Prune();
+        }
+    }
+
+    /// <summary>
+    /// The flights that are over since the last time, with where they were seen. None that somebody else has told us about:
+    /// what OpenSky knows is not ours to keep.
+    /// </summary>
+    public List<(string Callsign, TrailPoint[] Trail)> TakeFinished()
+    {
+        var now = Now;
+        lock (_gate)
+        {
+            foreach (var entry in _known.Values)
+            {
+                if (entry.Latest.OnGround || (now - entry.ReportedAt > Landed && entry.Latest.Altitude is null or < CruisingFt)) Finish(entry);
+            }
+            List<(string, TrailPoint[])> finished = [.. _finished];
+            _finished.Clear();
+            return finished;
+        }
+    }
+
+    private void Finish(Entry entry)
+    {
+        if (!KeepFinished || entry.Taken) return;
+        entry.Taken = true;
+        if (entry is { PastAsked: false, Latest: { Callsign: { } callsign, Military: false }, Trail.Count: > 2 } && _finished.Count < MostFinished) _finished.Add((callsign, [.. entry.Trail]));
+    }
+
+    /// <summary>Where a callsign was seen before a moment. Empty when OpenSky had a part in that.</summary>
+    public IReadOnlyList<TrailPoint> Before(string callsign, long at, long within)
+    {
+        lock (_gate)
+        {
+            var entry = _known.Values.Concat(_away.Values).FirstOrDefault(each => each.Latest.Callsign == callsign);
+            return entry is null or { PastAsked: true } ? [] : entry.Trail.FindAll(point => point.At < at && at - point.At < within);
         }
     }
 
@@ -235,7 +280,10 @@ public sealed class AircraftStore(TimeProvider clock, Estimates estimates)
         }
         foreach (var (hex, entry) in _away)
         {
-            if (!MayTurnUp(entry, _prunedAt)) _away.Remove(hex);
+            if (MayTurnUp(entry, _prunedAt)) continue;
+            _away.Remove(hex);
+            // It landed where nobody hears it, which can be near enough.
+            Finish(entry);
         }
         DropOldest(_known, MaxAircraft);
         DropOldest(_away, MostAway);
@@ -277,6 +325,14 @@ public sealed class AircraftStore(TimeProvider clock, Estimates estimates)
         public List<TrailPoint> Trail { get; } = [];
         /// <summary>For this flight. The next one has a past of its own.</summary>
         public bool PastAsked { get; private set; }
+        /// <summary>Whoever wants flights that are over has this one already.</summary>
+        public bool Taken { get; set; }
+
+        /// <summary>Whether this begins another flight.</summary>
+        public bool IsOver(Aircraft next) => next.PositionAt >= Latest.PositionAt && (IsAnother(next) || !IsSameFlight(Latest, next));
+
+        /// <summary>A callsign arrives in its own message, so it can be missing for a while; a different one is a new flight.</summary>
+        private bool IsAnother(Aircraft next) => next.Callsign is not null && Latest.Callsign is not null && next.Callsign != Latest.Callsign;
 
         public Aircraft? Show(Estimates estimates, long now)
         {
@@ -299,9 +355,9 @@ public sealed class AircraftStore(TimeProvider clock, Estimates estimates)
             if (reportedAt >= ReportedAt) (ReportedAt, Source, Missed) = (reportedAt, source, false);
             if (aircraft.PositionAt < Latest.PositionAt) return;
 
-            // A callsign arrives in its own message, so it can be missing for a while; a different one is a new flight.
-            var newFlight = aircraft.Callsign is not null && Latest.Callsign is not null && aircraft.Callsign != Latest.Callsign;
-            if (newFlight || !IsSameFlight(Latest, aircraft)) StartOver();
+            if (IsOver(aircraft)) StartOver();
+            // It wasn't over, or this is the next leg under the same callsign.
+            else if (!aircraft.OnGround) Taken = false;
             _way = null;
             Latest = aircraft with
             {
@@ -328,7 +384,7 @@ public sealed class AircraftStore(TimeProvider clock, Estimates estimates)
         private void StartOver()
         {
             Trail.Clear();
-            PastAsked = false;
+            (PastAsked, Taken) = (false, false);
         }
 
         public void Complete(IReadOnlyList<TrailPoint> past)

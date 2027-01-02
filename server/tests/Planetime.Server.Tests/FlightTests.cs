@@ -66,7 +66,7 @@ public sealed class LegTests
     };
 
     private static (string Leg, bool Likely)? Choose(IReadOnlyList<Airport> route, Aircraft aircraft) =>
-        Legs.Choose(route, aircraft) is var (leg, likely) ? ($"{leg.Origin.Iata}-{leg.Destination.Iata}", likely) : null;
+        Legs.Choose(Legs.Of(route), aircraft) is var (leg, likely) ? ($"{leg.Origin.Iata}-{leg.Destination.Iata}", likely) : null;
 
     /// <summary>Seen on 2027-01-01: flying away from Cincinnati's airport at 2,725 ft, and about to land there.</summary>
     [Fact]

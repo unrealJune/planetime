@@ -21,12 +21,17 @@ public static class Legs
     /// <summary>From here on, the aircraft is not flying that leg at all.</summary>
     public const double Absurd = 3;
 
-    public static (Leg Leg, bool Likely)? Choose(IReadOnlyList<Airport> route, Aircraft aircraft)
+    public static IEnumerable<Leg> Of(IReadOnlyList<Airport> route) => route.Zip(route.Skip(1), (from, to) => new Leg(from, to));
+
+    /// <param name="legs">The ones it may be.</param>
+    /// <param name="aircraft">Where it is.</param>
+    /// <param name="isUsual">Whether flights on a leg usually come along there. Some go far round a country.</param>
+    public static (Leg Leg, bool Likely)? Choose(IEnumerable<Leg> legs, Aircraft aircraft, Func<Leg, bool>? isUsual = null)
     {
-        var ranked = route.Zip(route.Skip(1), (from, to) => new Leg(from, to))
+        var ranked = legs
             .Where(leg => leg.LengthNm > 5)
             .Distinct()
-            .Select(leg => (leg, misfit: Misfit(leg, aircraft)))
+            .Select(leg => (leg, misfit: Misfit(leg, aircraft) is var misfit && misfit > Fits && isUsual?.Invoke(leg) == true ? Fits : misfit))
             .OrderBy(pair => pair.misfit)
             .Take(2)
             .ToList();

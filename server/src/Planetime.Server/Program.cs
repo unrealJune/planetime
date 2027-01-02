@@ -17,6 +17,7 @@ using Planetime.Server.Map;
 using Planetime.Server.Photos;
 using Planetime.Server.Reference;
 using Planetime.Server.Telemetry;
+using Planetime.Server.Ways;
 using Planetime.Server.Web;
 
 var builder = WebApplication.CreateBuilder(args);
@@ -37,7 +38,8 @@ builder.Services.AddSingleton(TimeProvider.System);
 builder.Services.AddSingleton(server);
 builder.Services.AddSingleton(feeds);
 builder.Services.AddSingleton(swim);
-builder.Services.AddSingleton(swim.Lead(config.GetSection("Routes").Get<RoutesOptions>() ?? new RoutesOptions()));
+var routes = swim.Lead(config.GetSection("Routes").Get<RoutesOptions>() ?? new RoutesOptions());
+builder.Services.AddSingleton(routes);
 builder.Services.AddSingleton(config.GetSection("Photos").Get<PhotosOptions>() ?? new PhotosOptions());
 builder.Services.AddSingleton(config.GetSection("Liveries").Get<LiveriesOptions>() ?? new LiveriesOptions());
 builder.Services.AddSingleton(config.GetSection("OpenSky").Get<OpenSkyOptions>() ?? new OpenSkyOptions());
@@ -90,6 +92,7 @@ foreach (var source in feeds.Sources.Where(source => source.Enabled))
 }
 builder.Services.AddSingleton<Borders>();
 builder.Services.AddSingleton<Itineraries>();
+builder.Services.AddSingleton<KnownWays>();
 builder.Services.AddSingleton<Estimates>();
 builder.Services.AddSingleton<AircraftStore>();
 builder.Services.AddSingleton<LiveFeed>();
@@ -109,6 +112,11 @@ builder.Services.AddSingleton<Routes>();
 builder.Services.AddSingleton<SwimClient>();
 builder.Services.AddSingleton<OpenSky>();
 builder.Services.AddSingleton<FlightDetails>();
+if (routes.Learn && replay == ReplayMode.Off)
+{
+    builder.Services.AddSingleton<WaysFile>();
+    builder.Services.AddHostedService<Learner>();
+}
 builder.Services.AddSingleton<Search>();
 builder.Services.AddSingleton<Commons>();
 builder.Services.AddSingleton<AircraftPhotos>();
