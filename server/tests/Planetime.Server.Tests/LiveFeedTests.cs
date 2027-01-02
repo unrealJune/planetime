@@ -1,3 +1,4 @@
+using System.Globalization;
 using System.Net;
 using Planetime.Server.Feeds;
 using Planetime.Server.Geo;
@@ -66,6 +67,72 @@ public sealed class LiveFeedTests
         Assert.NotNull((await rig.Feed.LookAsync(Cincinnati with { South = 8.7, North = 9.6 }, Cancel)).Feed.AgeMs);
         Assert.Equal(2, rig.Net.Asked.Count);
         Assert.Contains("/point/9.", rig.Net.Urls[1]);
+    }
+
+    private static readonly Bbox India = new(68, 6, 97, 36);
+
+    [Fact]
+    public async Task A_whole_country_fills_from_the_middle_one_piece_with_each_answer()
+    {
+        var rig = new FeedRig(FeedRig.Source("adsb.fi", requestsPerDay: 0) with { MinIntervalMs = 20 });
+        // An aircraft in the middle of whatever is asked for.
+        rig.Net.Answer = request =>
+        {
+            var at = request.RequestUri!.Segments;
+            return Sky.Answer(rig.Clock.Ms, aircraft: [Sky.Plane($"{rig.Net.Asked.Count:x6}", double.Parse(at[^3].Trim('/'), CultureInfo.InvariantCulture), double.Parse(at[^2].Trim('/'), CultureInfo.InvariantCulture))]);
+        };
+        var view = await rig.Feed.LookAsync(India, Cancel);
+        Assert.Single(rig.Net.Asked);
+        Assert.Equal(500, view.RefreshAfterMs);
+
+        var looks = 1;
+        while (view.RefreshAfterMs == 500)
+        {
+            rig.Clock.Pass(1);
+            view = await rig.Feed.LookAsync(India, Cancel);
+            Assert.Equal(++looks, rig.Net.Asked.Count);
+        }
+        Assert.Equal(24, looks);
+        Assert.InRange(view.Aircraft.Count, 18, 24);
+        Assert.Equal(5000, view.RefreshAfterMs);
+
+        // All of it is there, so nothing is asked until the oldest piece is half a minute old, and nobody waits for it.
+        await rig.Feed.LookAsync(India, Cancel);
+        Assert.Equal(24, rig.Net.Asked.Count);
+        rig.Clock.Pass(20);
+        await rig.Feed.LookAsync(India, Cancel);
+        // Five at a time, so that a view that moves on leaves little behind.
+        for (var i = 0; i < 50 && rig.Net.Asked.Count < 29; i++)
+        {
+            await Task.Delay(50, Cancel);
+            rig.Clock.Pass(0.1);
+        }
+        await Task.Delay(200, Cancel);
+        Assert.Equal(29, rig.Net.Asked.Count);
+        Assert.Equal(rig.Net.Urls[0], rig.Net.Urls[24]);
+    }
+
+    [Fact]
+    public async Task A_daily_limit_is_not_spent_on_whole_countries()
+    {
+        var rig = Rig();
+        await rig.Feed.LookAsync(India, Cancel);
+        Assert.Equal(8000, (await rig.Feed.LookAsync(India, Cancel)).RefreshAfterMs);
+        Assert.Single(rig.Net.Asked);
+    }
+
+    [Fact]
+    public async Task Who_waits_goes_before_what_is_only_renewed()
+    {
+        var rig = new FeedRig(FeedRig.Source("adsb.fi", requestsPerDay: 0) with { MinIntervalMs = 200 });
+        rig.Net.Answer = _ => Sky.Answer(rig.Clock.Ms, aircraft: [Sky.Delta2824]);
+        var small = India with { North = 22, East = 82 };
+        while ((await rig.Feed.LookAsync(small, Cancel)).RefreshAfterMs == 500) rig.Clock.Pass(1);
+        var filled = rig.Net.Asked.Count;
+        rig.Clock.Pass(40);
+        await rig.Feed.LookAsync(small, Cancel);
+        await rig.Feed.LookAsync(Cincinnati, Cancel);
+        Assert.InRange(rig.Net.Urls.ToList().FindIndex(url => url.Contains("/point/39.", StringComparison.Ordinal)), filled, filled + 1);
     }
 
     [Fact]

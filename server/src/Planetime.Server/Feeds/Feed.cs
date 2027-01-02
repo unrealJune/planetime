@@ -16,17 +16,21 @@ public sealed class Feed(FeedOptions options, IHttpClientFactory clients, Aircra
     public const string ClientName = "feed";
     private static readonly TimeSpan FirstBackoff = TimeSpan.FromSeconds(5);
     private static readonly TimeSpan LongestBackoff = TimeSpan.FromMinutes(5);
+    private static readonly TimeSpan Gap = TimeSpan.FromMilliseconds(100);
 
     private readonly SemaphoreSlim _turn = new(1, 1);
     private readonly Quota _quota = new(options.RequestsPerDay, clock);
     private DateTimeOffset _lastRequest = DateTimeOffset.MinValue;
     private int _failures;
     private long _retryAt;
+    private int _hurried;
 
     public string Name => options.Name;
     public int MaxRadiusNm => options.MaxRadiusNm;
     public int? IntervalMs => options.IntervalMs;
     public bool CoversEverything => options.Coverage is null;
+    /// <summary>It is our own, and can be asked any number of things at once.</summary>
+    public bool Unhurried => options.MinIntervalMs == 0;
     public bool Covers(double lat, double lon) => options.Coverage?.Contains(lat, lon) ?? true;
     public Allowance Allowance => _quota.Current;
     public DateTimeOffset RetryAt => new(Interlocked.Read(ref _retryAt), TimeSpan.Zero);
@@ -36,11 +40,12 @@ public sealed class Feed(FeedOptions options, IHttpClientFactory clients, Aircra
 
     /// <param name="circle">Where to look.</param>
     /// <param name="left">Gives up the place in the line. A request that has been sent goes on, because its answer is worth having.</param>
-    public Task<List<Aircraft>> AroundAsync(Circle circle, CancellationToken left) =>
+    /// <param name="ahead">Nobody is waiting for this, so whoever does goes first.</param>
+    public Task<List<Aircraft>> AroundAsync(Circle circle, CancellationToken left, bool ahead = false) =>
         AskAsync(options.PointPath
             .Replace("{lat}", FormattableString.Invariant($"{circle.Lat:0.####}"))
             .Replace("{lon}", FormattableString.Invariant($"{circle.Lon:0.####}"))
-            .Replace("{radius}", FormattableString.Invariant($"{circle.RadiusNm}")), "area", left);
+            .Replace("{radius}", FormattableString.Invariant($"{circle.RadiusNm}")), "area", left, ahead);
 
     public Task<List<Aircraft>> LookUpAsync(LookupKind kind, string value, CancellationToken left)
     {
@@ -55,9 +60,9 @@ public sealed class Feed(FeedOptions options, IHttpClientFactory clients, Aircra
         _ => options.HexPath,
     };
 
-    private async Task<List<Aircraft>> AskAsync(string path, string kind, CancellationToken left)
+    private async Task<List<Aircraft>> AskAsync(string path, string kind, CancellationToken left, bool ahead = false)
     {
-        await WaitTurnAsync(left);
+        await (ahead ? WaitForAGapAsync(left) : WaitTurnAsync(left));
         _quota.Spend();
         // Of its own, because one request can answer many people: each of their spans only waits for it.
         using var span = Measures.Spans.StartActivity("feed.request");
@@ -101,18 +106,51 @@ public sealed class Feed(FeedOptions options, IHttpClientFactory clients, Aircra
     /// <summary>One request at a time, no closer together than the source allows.</summary>
     private async Task WaitTurnAsync(CancellationToken cancel)
     {
-        await _turn.WaitAsync(cancel);
+        Interlocked.Increment(ref _hurried);
         try
         {
-            var wait = _lastRequest.AddMilliseconds(options.MinIntervalMs) - clock.GetUtcNow();
-            if (_lastRequest != DateTimeOffset.MinValue && wait > TimeSpan.Zero) await Task.Delay(wait, clock, cancel);
-            _lastRequest = clock.GetUtcNow();
+            await _turn.WaitAsync(cancel);
+            try
+            {
+                if (UntilNext is { Ticks: > 0 } wait) await Task.Delay(wait, clock, cancel);
+                _lastRequest = clock.GetUtcNow();
+            }
+            finally
+            {
+                _turn.Release();
+            }
         }
         finally
         {
-            _turn.Release();
+            Interlocked.Decrement(ref _hurried);
         }
     }
+
+    /// <summary>Takes a turn only when it is free and nobody is waiting for one.</summary>
+    private async Task WaitForAGapAsync(CancellationToken cancel)
+    {
+        while (true)
+        {
+            if (Volatile.Read(ref _hurried) == 0 && await _turn.WaitAsync(0, cancel))
+            {
+                try
+                {
+                    if (UntilNext <= TimeSpan.Zero)
+                    {
+                        _lastRequest = clock.GetUtcNow();
+                        return;
+                    }
+                }
+                finally
+                {
+                    _turn.Release();
+                }
+            }
+            await Task.Delay(Gap, clock, cancel);
+        }
+    }
+
+    private TimeSpan UntilNext => _lastRequest == DateTimeOffset.MinValue ? TimeSpan.Zero : _lastRequest.AddMilliseconds(options.MinIntervalMs) - clock.GetUtcNow();
 
     private void BackOff()
     {
