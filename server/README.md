@@ -1,6 +1,6 @@
 # Planetime server
 
-The API behind the Planetime apps: live aircraft, routes, photos, logos and map files. It also serves the
+The API behind the Planetime apps: live aircraft, routes, photos, liveries, logos and map files. It also serves the
 web version of the app and passes the apps' telemetry on. The contract is [docs/API.md](../docs/API.md);
 where the data comes from and under which terms is [docs/DATA-SOURCES.md](../docs/DATA-SOURCES.md).
 
@@ -73,6 +73,7 @@ Any setting works in `appsettings.json` or as an environment variable with `__` 
 | `Feeds:World:MinutesAfterLook` | `0` | Stop this long after somebody last looked. 0 goes on when nobody does |
 | `Map:TilesUrl`, `Map:MaxZoom`, `Map:Attribution` | OpenFreeMap, `14` | Any tiles in the OpenMapTiles schema |
 | `Photos:Enabled`, `Photos:CacheMegabytes` | `true`, `500` | |
+| `Liveries:Enabled`, `Liveries:CacheMegabytes` | `true`, `200` | Drawings of single aircraft from everylivery.com |
 | `Logos:UrlTemplate` | kiwi.com | With `{iata}` or `{icao}`; empty turns logos off |
 | `Web:ConnectTo:0` … | | Further origins the web app may connect to; see below |
 | `OTEL_EXPORTER_OTLP_ENDPOINT` and the other `OTEL_*` | | See [Telemetry](#telemetry) |
@@ -139,7 +140,7 @@ logs there and passes the apps' on from `POST /api/v1/telemetry/{traces|logs}`.
 | `planetime.swim.messages`, `planetime.swim.bytes` | What came from each of the FAA's feeds |
 | `planetime.swim.age` | Seconds since each of them last said something: the one to watch |
 | `planetime.swim.aircraft`, `planetime.swim.broken` | Aircraft it knows of, and messages it couldn't read |
-| `planetime.cache.lookups` | Hits and misses for routes and photos |
+| `planetime.cache.lookups` | Hits and misses for routes, photos and liveries |
 | `planetime.telemetry.relayed` | The apps' telemetry, by signal and outcome |
 
 ## The web app

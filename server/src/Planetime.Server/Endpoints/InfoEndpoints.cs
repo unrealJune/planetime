@@ -1,5 +1,6 @@
 using Planetime.Server.Auth;
 using Planetime.Server.Feeds;
+using Planetime.Server.Liveries;
 using Planetime.Server.Logos;
 using Planetime.Server.Photos;
 using Planetime.Server.Swim;
@@ -40,7 +41,7 @@ public sealed class Readiness(ServerOptions server)
     }
 }
 
-public sealed class ServerInfo(ServerOptions server, AuthOptions auth, FeedsOptions feeds, AirlineLogos logos, AircraftPhotos photos, SwimOptions swim, TelemetryOptions telemetry)
+public sealed class ServerInfo(ServerOptions server, AuthOptions auth, FeedsOptions feeds, AirlineLogos logos, AircraftPhotos photos, AircraftLiveries liveries, SwimOptions swim, TelemetryOptions telemetry)
 {
     public object Describe(HttpRequest request)
     {
@@ -58,7 +59,7 @@ public sealed class ServerInfo(ServerOptions server, AuthOptions auth, FeedsOpti
                 scopes = signsIn ? auth.Scopes : [],
             },
             map = new { darkStyleUrl = $"{url}/map/style/dark.json", lightStyleUrl = $"{url}/map/style/light.json" },
-            features = new { photos = photos.Enabled, logos = logos.Enabled, flightPlans = swim.Enabled, telemetry = telemetry.Enabled },
+            features = new { photos = photos.Enabled, logos = logos.Enabled, flightPlans = swim.Enabled, liveries = liveries.Enabled, telemetry = telemetry.Enabled },
             attribution = Attribution(),
         };
     }
@@ -84,6 +85,7 @@ public sealed class ServerInfo(ServerOptions server, AuthOptions auth, FeedsOpti
         yield return Entry("OpenStreetMap", "Map data, ODbL 1.0", "https://www.openstreetmap.org/copyright");
         yield return Entry("OpenMapTiles", "Map schema, CC BY 4.0", "https://openmaptiles.org/");
         if (photos.Enabled) yield return Entry("Wikimedia Commons", "Aircraft photos, each under its own license", "https://commons.wikimedia.org/");
+        if (liveries.Enabled) yield return Entry("Every livery", "Aircraft images: everylivery.com", "https://everylivery.com/");
     }
 
     private static object Entry(string text, string detail, string url) => new { text, detail, url };

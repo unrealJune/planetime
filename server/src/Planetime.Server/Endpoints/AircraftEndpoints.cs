@@ -1,6 +1,7 @@
 using Planetime.Server.Feeds;
 using Planetime.Server.Flights;
 using Planetime.Server.Geo;
+using Planetime.Server.Liveries;
 using Planetime.Server.Logos;
 using Planetime.Server.Photos;
 
@@ -18,6 +19,8 @@ public static class AircraftEndpoints
         api.MapGet("/aircraft/{hex}", OpenAsync);
         api.MapGet("/aircraft/{hex}/photo", PhotoAsync);
         api.MapGet("/photos/{id:long}", ImageAsync);
+        api.MapGet("/aircraft/{hex}/livery", LiveryAsync);
+        api.MapGet("/liveries/{id}", DrawingAsync);
         api.MapGet("/airlines/{icao}/logo", LogoAsync);
         api.MapGet("/search", SearchAsync);
     }
@@ -77,6 +80,27 @@ public static class AircraftEndpoints
             return Problem(503, "The photo cannot be fetched right now.");
         }
     }
+
+    private static async Task<IResult> LiveryAsync(string hex, FlightDetails flights, AircraftLiveries liveries, CancellationToken cancel)
+    {
+        if (flights.Find(hex)?.Aircraft.Registration is not { } registration) return Problem(404, "This aircraft is not in sight, or its registration is not known.");
+        return await liveries.FindAsync(registration, cancel) is { } livery
+            ? Results.Json(new
+            {
+                name = livery.Name,
+                special = livery.Special,
+                imageUrl = $"/api/v1/liveries/{livery.Id}",
+                width = livery.Width,
+                height = livery.Height,
+                credit = EveryLivery.Credit,
+                sourceUrl = livery.SourceUrl,
+            })
+            : Problem(404, "There is no drawing of this aircraft.");
+    }
+
+    private static async Task<IResult> DrawingAsync(string id, AircraftLiveries liveries, HttpResponse response, CancellationToken cancel) =>
+        // Aircraft are painted over now and then, and this address stays the same.
+        await liveries.OpenAsync(id, cancel) is { } path ? Cached(response, TimeSpan.FromDays(7), path, "image/webp") : Problem(404, "There is no such drawing.");
 
     private static async Task<IResult> LogoAsync(string icao, AirlineLogos logos, HttpResponse response, CancellationToken cancel) =>
         await logos.FindAsync(icao, cancel) is { } path ? Cached(response, TimeSpan.FromDays(7), path, "image/png") : Problem(404, "There is no logo for this airline.");
