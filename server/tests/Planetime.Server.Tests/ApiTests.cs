@@ -119,6 +119,19 @@ public sealed class ApiTests
         Assert.Equal(3, app.Feed.Asked.Count);
     }
 
+    [Fact]
+    public async Task An_address_that_reads_like_a_flight_number_is_found_as_well()
+    {
+        using var app = new TestApp();
+        app.Feed.Answer = request => request.RequestUri!.AbsolutePath.Contains("/hex/", StringComparison.Ordinal)
+            ? Sky.Answer(app.Clock.Ms, 399, 500, Sky.Plane("7c788f", -33, 151, "JST436"))
+            : Sky.Answer(app.Clock.Ms, 399, 500);
+        Assert.Equal("7c788f", (await Get(app, "/api/v1/search?q=7C788F")).GetProperty("aircraft")[0].GetProperty("aircraft").GetProperty("hex").GetString());
+        Assert.Equal(2, app.Feed.Urls.Count());
+        Assert.Contains("/v2/callsign/", app.Feed.Urls.First());
+        Assert.Equal("https://opendata.adsb.fi/api/v2/hex/7c788f", app.Feed.Urls.Last());
+    }
+
     [Theory]
     [InlineData("/api/v1/aircraft")]
     [InlineData("/api/v1/aircraft?bbox=1,2,3")]
