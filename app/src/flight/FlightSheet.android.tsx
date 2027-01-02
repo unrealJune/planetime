@@ -18,7 +18,7 @@ import {
 } from '@expo/ui/jetpack-compose/modifiers';
 import { Image } from 'expo-image';
 import { useEffect, useState } from 'react';
-import { Linking, StyleSheet, useWindowDimensions, View } from 'react-native';
+import { Linking, StyleSheet, useColorScheme, useWindowDimensions, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import type { Aircraft, Airport, Detail } from '@/core/api';
@@ -32,10 +32,12 @@ import { symbols } from '@/ui/symbols';
 import { ThemedHost, useColors } from '@/ui/theme';
 
 import { StandardSheet } from '../../modules/planetime-sheet';
+import { FlightProfile, PROFILE_HEIGHT } from './FlightProfile';
 import { Logo } from './Logo';
 import type { FlightSheetProps } from './props';
 import { factsOf, type Leg, legsOf, liveryWords, routeNoteOf } from './rows';
 import { RouteBoard, useBoardSize, useTextRoom } from './RouteBoard';
+import { useProfile } from './useProfile';
 
 const MARGINS = 32;
 // Drag handle, heading and figures: what the small size shows, above the navigation bar.
@@ -200,6 +202,8 @@ function Content({
         </Row>
       ) : null}
 
+      <Climb detail={detail} />
+
       {note ? (
         <Text style={{ typography: 'bodySmall' }} color={colors.onSurfaceVariant}>
           {note}
@@ -230,6 +234,45 @@ function Content({
 
       <Airframe aircraft={a} detail={detail} />
     </Column>
+  );
+}
+
+/** How high it was and will be, along the way. */
+function Climb({ detail }: { detail: Detail | null }) {
+  const colors = useColors();
+  const window = useWindowDimensions();
+  const size = { width: Math.min(window.width, 640) - MARGINS - 32, height: PROFILE_HEIGHT };
+  const dark = useColorScheme() === 'dark';
+  const profile = useProfile(detail, size, dark, dark ? '#1D2024' : '#F3F3FA');
+  if (!profile) return null;
+  return (
+    <Segments>
+      <Column
+        verticalArrangement={{ spacedBy: 10 }}
+        modifiers={[fillMaxWidth(), padding(16, 14, 16, 14)]}
+      >
+        <Row horizontalArrangement={{ spacedBy: 12 }} modifiers={[fillMaxWidth()]}>
+          <Text
+            style={{ typography: 'labelMedium' }}
+            color={colors.onSurfaceVariant}
+            modifiers={[weight(1)]}
+          >
+            {profile.title}
+          </Text>
+          <Text style={{ typography: 'labelMedium' }} color={colors.onSurfaceVariant}>
+            {profile.highest}
+          </Text>
+        </Row>
+        <RNHostView matchContents>
+          <FlightProfile picture={profile.picture} label={profile.label} size={size} />
+        </RNHostView>
+        {profile.note ? (
+          <Text style={{ typography: 'bodySmall' }} color={colors.onSurfaceVariant}>
+            {profile.note}
+          </Text>
+        ) : null}
+      </Column>
+    </Segments>
   );
 }
 

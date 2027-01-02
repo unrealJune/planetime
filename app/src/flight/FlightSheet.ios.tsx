@@ -42,7 +42,7 @@ import {
 } from '@expo/ui/swift-ui/modifiers';
 import { Image } from 'expo-image';
 import { useEffect, useState } from 'react';
-import { PlatformColor, StyleSheet, useWindowDimensions, View } from 'react-native';
+import { PlatformColor, StyleSheet, useColorScheme, useWindowDimensions, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import type { Aircraft, Airport, Detail } from '@/core/api';
@@ -54,10 +54,12 @@ import { serverNow, useLivery, usePhoto } from '@/data/sky';
 import { sheetButton } from '@/ui/glass';
 import { useTint } from '@/ui/tint';
 
+import { FlightProfile, PROFILE_HEIGHT } from './FlightProfile';
 import { Logo } from './Logo';
 import type { FlightSheetProps } from './props';
 import { factsOf, legsOf, liveryWords, routeNoteOf } from './rows';
 import { RouteBoard, useBoardSize, useTextRoom } from './RouteBoard';
+import { useProfile } from './useProfile';
 
 const secondary = foregroundStyle({ type: 'hierarchical', style: 'secondary' });
 const card = background(
@@ -269,6 +271,8 @@ function Content({
             </HStack>
           ) : null}
 
+          <Climb detail={detail} />
+
           {note ? (
             <Text
               modifiers={[
@@ -285,6 +289,46 @@ function Content({
           <Airframe aircraft={a} detail={detail} />
         </VStack>
       </ScrollView>
+    </VStack>
+  );
+}
+
+/** How high it was and will be, along the way. */
+function Climb({ detail }: { detail: Detail | null }) {
+  const board = useBoardSize(MARGINS);
+  const size = { width: board.width - 32, height: PROFILE_HEIGHT };
+  const dark = useColorScheme() === 'dark';
+  const profile = useProfile(detail, size, dark, dark ? '#2C2C2E' : '#FFFFFF');
+  const huge = useHugeText();
+  if (!profile) return null;
+  const title = (
+    <>
+      <Text modifiers={[font({ textStyle: 'footnote' }), secondary]}>{profile.title}</Text>
+      {huge ? null : <Spacer />}
+      <Text modifiers={[font({ textStyle: 'footnote' }), secondary, monospacedDigit()]}>
+        {profile.highest}
+      </Text>
+    </>
+  );
+  return (
+    <VStack
+      alignment="leading"
+      spacing={10}
+      modifiers={[padding({ all: 16 }), frame({ maxWidth: Infinity, alignment: 'leading' }), card]}
+    >
+      {huge ? (
+        <VStack alignment="leading" spacing={2}>
+          {title}
+        </VStack>
+      ) : (
+        <HStack>{title}</HStack>
+      )}
+      <RNHostView matchContents>
+        <FlightProfile picture={profile.picture} label={profile.label} size={size} />
+      </RNHostView>
+      {profile.note ? (
+        <Text modifiers={[font({ textStyle: 'footnote' }), secondary]}>{profile.note}</Text>
+      ) : null}
     </VStack>
   );
 }

@@ -513,6 +513,25 @@ span.logo {
   font-size: 0.8125rem;
   color: var(--muted);
 }
+.climb {
+  padding: 12px 0;
+  border-top: 1px solid var(--line);
+}
+.climb > div {
+  display: flex;
+  justify-content: space-between;
+  gap: 12px;
+}
+.climb img {
+  display: block;
+  width: 100%;
+  height: auto;
+  margin: 8px 0;
+}
+.climb p {
+  font-size: 0.8125rem;
+  color: var(--muted);
+}
 .leg p.on-time {
   color: var(--ok);
 }

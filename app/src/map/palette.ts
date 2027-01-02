@@ -48,7 +48,7 @@ export function useMapPalette(): MapPalette {
 const ALTITUDES = [0, 5000, 12_000, 22_000, 32_000, 42_000];
 
 /** Low is warm, high is cool: one ramp per map, each readable on its land and water. */
-const ramp = ({ dark }: MapPalette) =>
+const ramp = ({ dark }: Pick<MapPalette, 'dark'>) =>
   dark
     ? ['#FF9F5A', '#FFD166', '#9BE564', '#4FD8EB', '#8FB4FF', '#D3A6FF']
     : ['#B34700', '#8A6100', '#2F7300', '#006B7D', '#2A55C4', '#7A35B8'];
@@ -62,6 +62,10 @@ export function altitudeColor(palette: MapPalette): ExpressionSpecification {
     ...ALTITUDES.flatMap((altitude, i) => [altitude, colors[i]!]),
   ] as ExpressionSpecification;
 }
+
+/** The same ramp as it is, for a picture beside the map. */
+export const altitudeRamp = (dark: boolean): [ft: number, color: string][] =>
+  ramp({ dark }).map((color, i) => [ALTITUDES[i]!, color]);
 
 /** The same ramp for one altitude, as 0xRRGGBB. */
 export function colorAt(palette: MapPalette, altitude: number): number {
