@@ -57,6 +57,6 @@ export function routeNoteOf(d: Detail | null): string | null {
     return 'This aircraft isn’t on the usual path for this route, so the route may be out of date.';
   if (!d?.flight?.destination || d.aircraft.onGround) return null;
   return d.usual && d.usual.ahead.length > 1
-    ? `The dashed line is how ${d.usual.flights} earlier flights went, not the filed route.`
-    : 'The dashed line is the shortest way there, not the filed route.';
+    ? `On the map, the dashed line is how ${d.usual.flights} earlier flights went, not the filed route.`
+    : 'On the map, the dashed line is the shortest way there, not the filed route.';
 }

@@ -30,8 +30,9 @@ platform's controls, so it changes with the platform.
 
 - It has its own light and dark, chosen apart from the app's: many people want a dark map all day.
 - Aircraft are colored by altitude, with a halo so that they read over labels. Somebody who turns that off gets them
-  white on the dark map and ink on the light one. The silhouette says what kind: jet, heavy, regional, turboprop,
-  light, helicopter and the rest.
+  white on the dark map and ink on the light one. The silhouette says what kind, and for what flies most
+  which: a 787 has other wings than a 777, and a CRJ has its engines at the back. They are drawn from real measurements
+  in `tools/map/shapes.mjs`. A larger aircraft is larger on the map, but by less than in truth, or a Cessna would be a dot.
 - One accent, mint `#61FFD5` on dark and teal `#00705A` on light: the selected aircraft, its trail and its
   label.
 - Aircraft glide between updates. After 45 seconds without news one holds still, then fades, then goes: old data
@@ -42,6 +43,8 @@ platform's controls, so it changes with the platform.
   mostly over oceans. The way ahead is dashed. Faint and dashed are how earlier flights between the two airports went,
   or the shortest way while too few were seen. The sheet says which, because neither is what this flight has filed. When
   nobody knows where a flight came from, its line fades in, so that it doesn't look as if it had begun in the sky.
+- The sheet of a flight has its climb and descent as a curve, in the same colors. What nobody has seen yet, or at all, is
+  dashed: up to the filed altitude, level, and down at three degrees.
 - A whole route fits on a phone, from Tokyo to London, between the search bar and the sheet.
 - The map turns with two fingers. A compass appears once it isn't facing north, and a tap faces it north again.
 

@@ -16,6 +16,7 @@ import { usePresence } from '@/web/usePresence';
 import type { FlightSheetProps } from './props';
 import { factsOf, legsOf, liveryWords, routeNoteOf } from './rows';
 import { useBoard } from './useBoard';
+import { useProfile } from './useProfile';
 
 /** An island beside the map, or over its lower edge in a narrow window, where it pulls up to full height. */
 export function FlightSheet(props: FlightSheetProps) {
@@ -194,6 +195,8 @@ function Body({
         </div>
       ) : null}
 
+      <Climb detail={detail} />
+
       <dl className="facts">
         {factsOf(a, detail, units).map((row) => (
           <div key={row.label}>
@@ -205,6 +208,26 @@ function Body({
       {note ? <p className="quiet">{note}</p> : null}
 
       <Airframe aircraft={a} detail={detail} />
+    </div>
+  );
+}
+
+/** As wide as the island has room for. It is scaled to what there is. */
+const CURVE = { width: 344, height: 92 };
+
+/** How high it was and will be, along the way. */
+function Climb({ detail }: { detail: Detail | null }) {
+  const { dark } = useMapPalette();
+  const profile = useProfile(detail, CURVE, dark, dark ? '#0E1A22' : '#FFFFFF');
+  if (!profile) return null;
+  return (
+    <div className="climb">
+      <div>
+        <span className="micro">{profile.title}</span>
+        <span className="micro">{profile.highest}</span>
+      </div>
+      <img src={profile.picture} alt={profile.label} {...CURVE} />
+      {profile.note ? <p>{profile.note}</p> : null}
     </div>
   );
 }
