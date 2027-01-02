@@ -23,6 +23,13 @@ public sealed class LiveFeed
     private static readonly TimeSpan RememberMiss = TimeSpan.FromMinutes(2);
     private static readonly TimeSpan LongestWait = TimeSpan.FromMinutes(10);
 
+    /// <summary>A view of a whole country needs many requests. Aircraft hardly move on it, and glide in between.</summary>
+    private static readonly TimeSpan WideInterval = TimeSpan.FromSeconds(30);
+    private const int WideRadiusNm = 250;
+    /// <summary>At most this many from a source that has to be asked slowly: what it allows in <see cref="WideInterval"/>, and some left over.</summary>
+    private const int MostTiles = 24;
+    private const int AheadAtOnce = 5;
+
     private readonly IReadOnlyList<Feed> _feeds;
     private readonly AircraftStore _store;
     private readonly FeedsOptions _options;
@@ -43,7 +50,75 @@ public sealed class LiveFeed
     private long Now => _clock.GetUtcNow().ToUnixTimeMilliseconds();
 
     /// <summary>The sky in a viewport, refreshed first when it is time to.</summary>
-    public async Task<LiveView> LookAsync(Bbox view, CancellationToken cancel)
+    public Task<LiveView> LookAsync(Bbox view, CancellationToken cancel) =>
+        IsWide(view) ? LookWideAsync(view, cancel) : LookOnceAsync(view, cancel);
+
+    /// <summary>
+    /// A view that one request can't fill. It comes in pieces, the middle first and one with each answer, until all of it
+    /// is there. After that the pieces are renewed while nobody has to wait for them.
+    /// </summary>
+    private async Task<LiveView> LookWideAsync(Bbox view, CancellationToken cancel)
+    {
+        List<Region> regions = [];
+        List<Refresh> awaited = [];
+        bool filling;
+        lock (_gate)
+        {
+            var now = _clock.GetUtcNow();
+            _regions.RemoveAll(region => region.Refresh is null && now - region.WantedAt > KeepRegion);
+            var slow = 0;
+            foreach (var tile in Tiles.Over(view, WideRadiusNm))
+            {
+                var region = _regions.Find(region => region.Circle == tile);
+                if (region is null) _regions.Add(region = new Region(tile, Covering(tile.Lat, tile.Lon)));
+                if (!region.Feeds[0].Unhurried && ++slow > MostTiles) continue;
+                region.WantedAt = now;
+                regions.Add(region);
+            }
+
+            foreach (var region in regions.Where(region => region.Refresh is null && Pick(region) is { Unhurried: true } && IsDue(region))) awaited.Add(Start(region));
+            var missing = regions.FindAll(region => region.FetchedAt is null && Pick(region) is { Unhurried: false });
+            filling = missing.Count > 1;
+            if (missing is [var next, ..])
+            {
+                awaited.Add(next.Refresh ?? Start(next));
+            }
+            else
+            {
+                foreach (var region in regions.Where(region => region.Refresh is null && IsDue(region, WideInterval)).OrderBy(region => region.FetchedAt).Take(AheadAtOnce)) Start(region, ahead: true);
+            }
+            foreach (var refresh in awaited) refresh.Waiting++;
+        }
+        await Task.WhenAll(awaited.Select(refresh => WaitAsync(refresh, cancel)));
+
+        var fetched = regions.Where(region => region.FetchedAt is not null).Select(region => (region.Circle, At: region.FetchedAt!.Value)).ToList();
+        var aircraft = _store.In(view, (aircraft, reportedAt) => !IsParked(aircraft) && IsCurrent(fetched, aircraft, reportedAt));
+        var status = Status(regions[0]);
+        Measures.Shown(status, aircraft.Count);
+        return new LiveView(status, filling ? 500 : Math.Max(RefreshAfter(regions[0]), _options.FastIntervalMs), aircraft);
+    }
+
+    /// <summary>
+    /// Whether one circle is not enough, or would leave out what its source doesn't know. Never with a daily limit, which
+    /// this would use up before noon.
+    /// </summary>
+    private bool IsWide(Bbox view)
+    {
+        if (_feeds.Any(feed => feed.Allowance.Limit is not null)) return false;
+        var feeds = Covering(view.CentreLat, view.CentreLon);
+        var circle = Circle.For(view, feeds.Max(feed => feed.MaxRadiusNm));
+        if (!circle.Covers(view)) return true;
+        return circle.RadiusNm > WideRadiusNm && !(feeds[0].Covers(view.South, view.West) && feeds[0].Covers(view.South, view.East) && feeds[0].Covers(view.North, view.West) && feeds[0].Covers(view.North, view.East));
+    }
+
+    private Refresh Start(Region region, bool ahead = false)
+    {
+        var refresh = region.Refresh = new Refresh { Ahead = ahead };
+        refresh.Done = Task.Run(() => RefreshAsync(region, refresh), CancellationToken.None);
+        return refresh;
+    }
+
+    private async Task<LiveView> LookOnceAsync(Bbox view, CancellationToken cancel)
     {
         Region region;
         Refresh? refresh;
@@ -53,12 +128,7 @@ public sealed class LiveFeed
             {
                 region = RegionFor(view);
                 region.WantedAt = _clock.GetUtcNow();
-                if (region.Refresh is null && IsDue(region))
-                {
-                    var started = region.Refresh = new Refresh();
-                    started.Done = Task.Run(() => RefreshAsync(region, started), CancellationToken.None);
-                }
-                refresh = region.Refresh;
+                refresh = region.Refresh ?? (IsDue(region) ? Start(region) : null);
                 if (refresh is not null) refresh.Waiting++;
             }
             if (refresh is not null) await WaitAsync(refresh, cancel);
@@ -156,10 +226,10 @@ public sealed class LiveFeed
         return added;
     }
 
-    private bool IsDue(Region region)
+    private bool IsDue(Region region, TimeSpan? after = null)
     {
         if (Pick(region) is not { } feed) return false;
-        return region.FetchedAt is not { } fetchedAt || Now >= fetchedAt + PaceOf(feed).Interval!.Value.TotalMilliseconds;
+        return region.FetchedAt is not { } fetchedAt || Now >= fetchedAt + (after ?? PaceOf(feed).Interval!.Value).TotalMilliseconds;
     }
 
     /// <summary>The first source for this place that works and has allowance left for polling.</summary>
@@ -178,7 +248,7 @@ public sealed class LiveFeed
                 tried.Add(feed);
                 try
                 {
-                    var seen = await AcrossBordersAsync(region, feed, await feed.AroundAsync(Fit(region.Circle, feed), refresh.Left.Token));
+                    var seen = await AcrossBordersAsync(region, feed, await feed.AroundAsync(Fit(region.Circle, feed), refresh.Left.Token, refresh.Ahead));
                     var now = Now;
                     _store.Apply(seen, now);
                     (region.FetchedAt, region.Source) = (now, feed);
@@ -225,10 +295,25 @@ public sealed class LiveFeed
     /// </summary>
     private bool IsCurrent(Region region, long? fetchedAt, Aircraft aircraft, long reportedAt)
     {
-        if (aircraft.OnGround && aircraft.Speed is null or 0) return false;
+        if (IsParked(aircraft)) return false;
         if (fetchedAt is not { } since) return reportedAt >= Now - KeepRegion.TotalMilliseconds;
         return reportedAt >= since || (reportedAt >= since - 60_000 && !region.Circle.Contains(aircraft.Lat, aircraft.Lon));
     }
+
+    /// <summary>The same for a view in pieces. Near the edge of one, an aircraft may have flown into the next since.</summary>
+    private bool IsCurrent(List<(Circle Circle, long At)> fetched, Aircraft aircraft, long reportedAt)
+    {
+        var inside = false;
+        foreach (var (circle, at) in fetched)
+        {
+            if (Math.Abs(circle.Lat - aircraft.Lat) * 60 > circle.RadiusNm || !(circle with { RadiusNm = circle.RadiusNm - Tiles.MarginNm }).Contains(aircraft.Lat, aircraft.Lon)) continue;
+            if (reportedAt < at) return false;
+            inside = true;
+        }
+        return inside || reportedAt >= Now - 60_000;
+    }
+
+    private static bool IsParked(Aircraft aircraft) => aircraft.OnGround && aircraft.Speed is null or 0;
 
     private FeedStatus Status(Region region)
     {
@@ -285,6 +370,7 @@ public sealed class LiveFeed
     {
         public Task Done { get; set; } = Task.CompletedTask;
         public int Waiting { get; set; }
+        public bool Ahead { get; init; }
         public CancellationTokenSource Left { get; } = new();
 
         /// <summary>It never got to ask anybody, because everyone had left.</summary>
