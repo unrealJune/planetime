@@ -17,4 +17,10 @@ public sealed class Borders(IEnumerable<Feed> feeds)
         }
         return Nobody;
     }
+
+    /// <summary>
+    /// Whether somebody answers for this place in particular. Whoever they leave out there, they may leave out on purpose, and
+    /// nobody else may be quoted on it.
+    /// </summary>
+    public bool IsKept(double lat, double lon) => Of(lat, lon) is var owner and not Nobody && !_feeds[owner].CoversEverything;
 }

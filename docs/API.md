@@ -206,7 +206,9 @@ source is asked again after 30 s at the earliest, however often an app comes bac
 - `routeConfidence`: `likely` (the aircraft is where that leg would put it) · `unconfirmed` · `filed`
   (from the plan). The app marks an unconfirmed route as such.
 - `trail`: `[lon, lat, altitude|null, at]`, oldest first. With the SWIM service it starts where that first saw the
-  flight; without, it is what this server has seen.
+  flight. Otherwise it is what this server has seen, also before a restart and before an ocean, and with OpenSky switched on
+  what that saw since takeoff. While OpenSky is being asked, `refreshAfterMs` is 1500 at most. Two points that are more
+  than 20 minutes and 60 nautical miles apart have a part between them that nobody saw.
 - `progress` is null without a route. It is great-circle arithmetic, not a filed time.
 - `plan` comes from the SWIM service. It is null without one, and when nobody has filed a plan under that callsign.
   When it is there, its origin and destination win over the free route and `routeConfidence` is `filed`. `status` is

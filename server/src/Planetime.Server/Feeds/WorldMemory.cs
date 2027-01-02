@@ -21,12 +21,13 @@ public sealed class WorldMemory(ServerOptions server, IEnumerable<Feed> feeds, B
     public void Save(IReadOnlyDictionary<string, int> places, IEnumerable<Report> reports)
     {
         var aircraft = reports.Where(report => !_feeds[report.Source].Unhurried && IsTheirs(report.Aircraft, report.Source))
-            .Select(report => new Saved(report.Aircraft, report.At, _feeds[report.Source].Name));
+            .Select(report => new Saved(
+                report.Aircraft, report.At, _feeds[report.Source].Name, PackedTrail.Pack(report.Trail ?? []), report.PastAsked, report.Away));
         try
         {
             Directory.CreateDirectory(server.DataDir);
             var fresh = _path + ".new";
-            using (var file = new GZipStream(File.Create(fresh), CompressionLevel.Fastest)) JsonSerializer.Serialize(file, new Known(places, [.. aircraft]), Json);
+            using (var file = new GZipStream(File.Create(fresh), CompressionLevel.Fastest)) JsonSerializer.Serialize(file, new Known(places, aircraft), Json);
             File.Move(fresh, _path, overwrite: true);
         }
         catch (Exception error) when (error is IOException or UnauthorizedAccessException)
@@ -45,7 +46,8 @@ public sealed class WorldMemory(ServerOptions server, IEnumerable<Feed> feeds, B
                 if (JsonSerializer.Deserialize<Known>(file, Json) is { Places: { } places, Aircraft: { } aircraft })
                 {
                     // The sources may be others by now, and a place may belong to somebody else.
-                    var reports = aircraft.Select(saved => new Report(saved.Aircraft, saved.At, _feeds.FindIndex(feed => feed.Name == saved.Source)))
+                    var reports = aircraft.Select(saved => new Report(
+                            saved.Aircraft, saved.At, _feeds.FindIndex(feed => feed.Name == saved.Source), saved.Trail is { } trail ? PackedTrail.Unpack(trail) : null, saved.PastAsked, saved.Away))
                         .Where(report => report.Source >= 0 && IsTheirs(report.Aircraft, report.Source));
                     return (places, [.. reports]);
                 }
@@ -60,7 +62,7 @@ public sealed class WorldMemory(ServerOptions server, IEnumerable<Feed> feeds, B
 
     private bool IsTheirs(Aircraft aircraft, int source) => borders.Of(aircraft.Lat, aircraft.Lon) == source;
 
-    private sealed record Known(IReadOnlyDictionary<string, int> Places, List<Saved> Aircraft);
+    private sealed record Known(IReadOnlyDictionary<string, int> Places, IEnumerable<Saved> Aircraft);
 
-    private sealed record Saved(Aircraft Aircraft, long At, string Source);
+    private sealed record Saved(Aircraft Aircraft, long At, string Source, byte[]? Trail = null, bool PastAsked = false, bool Away = false);
 }

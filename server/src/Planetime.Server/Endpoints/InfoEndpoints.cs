@@ -1,5 +1,6 @@
 using Planetime.Server.Auth;
 using Planetime.Server.Feeds;
+using Planetime.Server.Flights;
 using Planetime.Server.Liveries;
 using Planetime.Server.Logos;
 using Planetime.Server.Photos;
@@ -41,7 +42,7 @@ public sealed class Readiness(ServerOptions server)
     }
 }
 
-public sealed class ServerInfo(ServerOptions server, AuthOptions auth, FeedsOptions feeds, AirlineLogos logos, AircraftPhotos photos, AircraftLiveries liveries, SwimOptions swim, TelemetryOptions telemetry)
+public sealed class ServerInfo(ServerOptions server, AuthOptions auth, FeedsOptions feeds, AirlineLogos logos, AircraftPhotos photos, AircraftLiveries liveries, OpenSkyOptions openSky, SwimOptions swim, TelemetryOptions telemetry)
 {
     public object Describe(HttpRequest request)
     {
@@ -80,6 +81,7 @@ public sealed class ServerInfo(ServerOptions server, AuthOptions auth, FeedsOpti
     private IEnumerable<object> Attribution()
     {
         foreach (var source in feeds.Sources.Where(source => source.Enabled && source.Attribution.Text != "")) yield return Entry(source.Attribution.Text, source.Attribution.Detail, source.Attribution.Url);
+        if (openSky.Enabled) yield return Entry("The OpenSky Network", "Where a flight has been since takeoff", "https://opensky-network.org/");
         yield return Entry("Virtual Radar Server", "Routes and airlines, CC0", "https://github.com/vradarserver/standing-data");
         yield return Entry("OurAirports", "Airports and runways, public domain", "https://ourairports.com/data/");
         yield return Entry("OpenStreetMap", "Map data, ODbL 1.0", "https://www.openstreetmap.org/copyright");

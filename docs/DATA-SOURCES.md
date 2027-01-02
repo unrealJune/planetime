@@ -8,6 +8,7 @@
 | Airports, runways       | [OurAirports](https://ourairports.com/data/)                                                       | public domain                                   | yes             |
 | Aircraft photos         | [Wikimedia Commons](https://commons.wikimedia.org/)                                                | each photo's own license, shown with its author | yes             |
 | Drawings of liveries    | [Every livery](https://everylivery.com/use)                                                        | free with a mention and a link                  | yes             |
+| The way since takeoff   | [The OpenSky Network](https://opensky-network.org/)                                                | research and non-commercial use, see below      | no              |
 | Airline logos           | a URL template you choose                                                                          | trademarks of their owners                      | configurable    |
 | Base map                | any OpenMapTiles-schema tile server                                                                | OpenStreetMap, ODbL                             | yes             |
 | Positions, plans, times | the FAA's [SWIM](https://www.faa.gov/air_traffic/technology/swim), with [swim/](../swim/README.md) | see below                                       | with an account |
@@ -48,6 +49,20 @@ themselves, and the names and logos in them, belong to the airlines.
 
 There is no API, so the server reads the page of an aircraft when somebody opens it: one request at a time, drawings kept
 for 30 days, and aircraft without one for a day. If the pages change, drawings are missing and a warning is in the log.
+
+## The OpenSky Network
+
+Off by default. With `OpenSky:Enabled=true` the server asks [its API](https://openskynetwork.github.io/opensky-api/rest.html)
+where a flight has been since takeoff, when somebody opens an aircraft that was first seen in the air. That is one question
+for each flight, and none about a flight that SWIM knows or that is in SWIM's area. What OpenSky says about that area is
+thrown away: it would show what SWIM leaves out on purpose.
+
+It needs no account. Each address has 400 credits a day for these questions, and one costs 4, so about 100 flights. After
+that, and when anything goes wrong, lines start where the flight was first seen. OpenSky calls this part of its API
+experimental.
+
+Its API is for research and non-commercial use, and [its terms](https://opensky-network.org/about/terms-of-use) say what
+else needs a license. Read them before you switch it on. The apps name OpenSky among their sources then.
 
 ## The FAA's SWIM
 
