@@ -56,6 +56,8 @@ const config: ExpoConfig = {
         locationAlwaysPermission: false,
       },
     ],
+    // Before MapLibre's own: the last one to change the Podfile is the first one here.
+    './modules/planetime-planes/plugin.js',
     '@maplibre/maplibre-react-native',
     'expo-image',
     'expo-secure-store',

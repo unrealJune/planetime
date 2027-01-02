@@ -11,7 +11,7 @@ app/                    Expo: iPhone, iPad, Android and the web
   src/data/             Server, sign-in, settings, telemetry
   src/map/              MapLibre: layers, camera, traffic
   src/{sky,flight,search,options,welcome}/   One folder per screen, one file per platform
-  modules/              Native views that Expo UI lacks
+  modules/              Native views that Expo UI lacks, and planetime-planes: the layer that draws the aircraft
 server/                 ASP.NET Core on .NET 11: the API, the map's files, the web app
 swim/                   Rust: the FAA's feeds, read and kept in memory for the server
 tools/map/              Makes the map styles, the aircraft sprites and the icon
@@ -58,6 +58,10 @@ a flight that has no route.
 - A sheet has to say that it is gone **every** time it is closed, also when it never came up: `useSheets` waits
   for it before it shows the next one.
 - `app/ios` and `app/android` are generated. Change `app.config.ts` or a module, then `bun run prebuild`.
+- **The map has to keep up with the finger, with 1,500 aircraft in view.** No layer gets a `symbol-sort-key`: MapLibre
+  draws every distinct key on its own, and what comes first in the data wins a collision anyway. On the phones the
+  aircraft are not symbols at all but one draw call of `modules/planetime-planes`, whose `planes.hpp` moves them exactly as
+  `core/glide.ts` does. Change both or neither. The web still uses symbols.
 - CocoaPods needs a UTF-8 locale: `export LANG=en_US.UTF-8`.
 - `metro.config.js` proxies `/api` and `/map` for the web in development, because the web app has no setting for
   another server: it belongs to the one that serves it.

@@ -29,22 +29,50 @@ function edt(grid, n) {
   return grid;
 }
 
-async function sdf(svgBody, ratio) {
-  const px = (SIZE + PAD * 2) * ratio, big = px * OVER;
-  const view = (64 * (SIZE + PAD * 2)) / SIZE, off = (view - 64) / 2;
+/** How far every pixel of a square is from the outline of an aircraft, in pixels: outside is positive. */
+async function distances(svgBody, px) {
+  const big = px * OVER, view = (64 * (SIZE + PAD * 2)) / SIZE, off = (view - 64) / 2;
   const svg = `<svg xmlns="http://www.w3.org/2000/svg" width="${big}" height="${big}" viewBox="${-off} ${-off} ${view} ${view}">${svgBody}</svg>`;
   const raw = await sharp(Buffer.from(svg)).ensureAlpha().extractChannel('alpha').raw().toBuffer();
   const outside = new Float64Array(big * big), inside = new Float64Array(big * big);
   for (let i = 0; i < raw.length; i++) { const on = raw[i] > 127; outside[i] = on ? 0 : INF; inside[i] = on ? INF : 0; }
   edt(outside, big); edt(inside, big);
-  const out = Buffer.alloc(px * px * 4);
-  for (let y = 0; y < px; y++) for (let x = 0; x < px; x++) {
-    const i = Math.floor((y + 0.5) * OVER) * big + Math.floor((x + 0.5) * OVER);
-    const dist = (Math.sqrt(outside[i]) - Math.sqrt(inside[i])) / OVER;
-    const a = Math.round(Math.max(0, Math.min(255, 255 - 255 * (dist / RADIUS + CUTOFF))));
-    out.set([255, 255, 255, a], (y * px + x) * 4);
-  }
+  return Float64Array.from({ length: px * px }, (_, k) => {
+    const i = Math.floor((Math.floor(k / px) + 0.5) * OVER) * big + Math.floor(((k % px) + 0.5) * OVER);
+    return (Math.sqrt(outside[i]) - Math.sqrt(inside[i])) / OVER;
+  });
+}
+const byte = (v) => Math.round(Math.max(0, Math.min(255, v)));
+
+async function sdf(svgBody, ratio) {
+  const px = (SIZE + PAD * 2) * ratio, out = Buffer.alloc(px * px * 4);
+  (await distances(svgBody, px)).forEach((d, i) => out.set([255, 255, 255, byte(255 - 255 * (d / RADIUS + CUTOFF))], i * 4));
   return { w: px, h: px, buf: out, meta: { sdf: true } };
+}
+
+/** The same aircraft for the apps, which draw them themselves: one column of squares, a byte for each pixel. */
+async function atlas() {
+  const CELL = 64, REACH = 4, perPixel = (SIZE + PAD * 2) / CELL, names = Object.keys(shapes);
+  const cells = [];
+  for (const name of names)
+    cells.push(Buffer.from((await distances(shapes[name], CELL)).map((d) => byte(127.5 - (127.5 * d * perPixel) / REACH))));
+  const text = Buffer.concat(cells).toString('base64').match(/.{1,120}/g).map((line) => `    "${line}"`).join('\n');
+  const to = path.resolve(import.meta.dirname, '../../app/modules/planetime-planes');
+  fs.writeFileSync(path.join(to, 'apple/shared/atlas.h'), `// Written by tools/map/build-sprites.mjs. Distances to the outline, ${REACH} points to either side of it.
+#pragma once
+
+namespace planetime::atlas {
+constexpr int CELL = ${CELL};
+constexpr int COUNT = ${names.length};
+/// How much of the map a square covers, in points, when an aircraft is drawn at size 1.
+constexpr float POINTS = ${SIZE + PAD * 2};
+constexpr float REACH = ${REACH};
+constexpr char BASE64[] =
+${text};
+} // namespace planetime::atlas
+`);
+  fs.writeFileSync(path.join(to, 'shapes.json'), JSON.stringify(names) + '\n');
+  console.log(`atlas: ${names.length} aircraft, ${CELL}×${CELL * names.length}`);
 }
 
 async function image(w, h, body, ratio, meta = {}) {
@@ -92,6 +120,7 @@ async function sheet(ratio) {
 }
 fs.mkdirSync(OUT, { recursive: true });
 for (const r of [1, 2, 3]) await sheet(r);
+await atlas();
 
 // A contact sheet to look at while drawing: `node build-sprites.mjs --preview out.png`.
 const at = process.argv.indexOf('--preview');
