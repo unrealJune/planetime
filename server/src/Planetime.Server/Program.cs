@@ -94,6 +94,11 @@ if (replay != ReplayMode.Off)
     builder.Services.AddHostedService(services => ActivatorUtilities.CreateInstance<ReplayHistory>(services, replay));
     feedClient.ConfigurePrimaryHttpMessageHandler(services => ActivatorUtilities.CreateInstance<ReplayHandler>(services, replay));
 }
+else if (feeds.World.Enabled)
+{
+    builder.Services.AddSingleton<WorldMemory>();
+    builder.Services.AddHostedService<World>();
+}
 
 builder.Services.AddSingleton<Routes>();
 builder.Services.AddSingleton<SwimClient>();
